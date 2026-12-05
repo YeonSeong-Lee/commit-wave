@@ -5,12 +5,40 @@ import { openBucketRecords, openRecordDetail, untimedList } from './dialogs';
 import { h } from './dom';
 import { bucketPeriod, calmLength, firstLine, nf, rangeText, unitWord, type Ready } from './format';
 import { createOverview, createSurfLayer, geometryFor } from './wave-svg';
+import { encodeShareHash, MAX_LINK_LENGTH, shareSpecOf } from '../domain/share-link';
 
 /** 스크롤 1단위의 길이(뷰포트 높이 비율). 시안 값(PRD §12 남은 결정). */
 const UNIT_VIEWPORT_RATIO = 0.5;
 
 export interface ViewHandle {
   dispose(): void;
+}
+
+/**
+ * 공유 링크(PRD §9): 같은 범위를 다시 수집하는 주소. 너무 길거나 복사에 실패하면 파일 보관으로 잇는다.
+ * 링크를 줄이려고 브랜치를 빼지 않는다.
+ */
+function shareControls(r: Ready) {
+  if (r.snapshot.example) return null;
+  const url = `${location.origin}${location.pathname}${encodeShareHash(shareSpecOf(r.snapshot))}`;
+  const status = h('p', { class: 'share-status', role: 'status' });
+  if (url.length > MAX_LINK_LENGTH) {
+    status.textContent = `브랜치가 많아 링크가 너무 깁니다(${nf.format(url.length)}자). 회고 파일로 보관해 공유해 주세요.`;
+    return { button: null, status };
+  }
+  const button = h('button', { class: 'button', type: 'button' }, '링크 복사');
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      status.replaceChildren('링크를 복사했습니다. 받는 사람은 같은 기록을 GitHub에서 다시 읽어 봅니다(요청 한도 사용).');
+    } catch {
+      const field = h('input', { class: 'share-field', type: 'text', readonly: true, value: url, 'aria-label': '공유 링크' });
+      status.replaceChildren('복사하지 못했습니다. 아래 링크를 직접 복사하거나, 회고 파일로 보관해 공유해 주세요.', field);
+      field.focus();
+      field.select();
+    }
+  });
+  return { button, status };
 }
 
 function downloadSnapshot(r: Ready) {
@@ -98,6 +126,7 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
   const surf = hasWave ? h('section', { class: 'surf', 'aria-label': '시간을 따라 파도 타기' }, stage) : null;
 
   // 3. 도착
+  const share = shareControls(r);
   const finaleWave = h('div', { class: 'finale-wave' });
   const finale = h(
     'section',
@@ -126,9 +155,11 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
       'div',
       { class: 'finale-actions' },
       h('button', { class: 'button primary', type: 'button', onclick: () => downloadSnapshot(r) }, '회고 파일 저장'),
+      share?.button ?? null,
       h('button', { class: 'button', type: 'button', onclick: () => window.scrollTo({ top: 0, behavior: 'instant' }) }, '처음부터 다시'),
       h('button', { class: 'button quiet', type: 'button', onclick: onExit }, '다른 저장소로'),
     ),
+    share?.status ?? null,
   );
 
   root.replaceChildren(h('div', { class: 'retro' }, intro, surf, finale));

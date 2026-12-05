@@ -2,7 +2,8 @@
  * 수집 화면(PRD §6.2). 단계·읽는 브랜치·저장한 페이지·고유 커밋 수만 보여 준다.
  * 전체 양을 모르므로 완료율이나 남은 시간은 표시하지 않는다.
  */
-import { Collection, newJob, runCollection, type Job, type JobStore } from '../collect/collector';
+import { Collection, jobKey, newJob, pinnedJob, runCollection, type Job, type JobStore } from '../collect/collector';
+import { shareKey, type ShareSpec } from '../domain/share-link';
 import { CollectFailure, type CollectError, type FetchLike } from '../collect/github';
 import type { Snapshot } from '../domain/types';
 import { h } from './dom';
@@ -20,6 +21,8 @@ function errorText(e: CollectError): string {
   switch (e.code) {
     case 'not-found':
       return '저장소를 찾을 수 없습니다. 주소가 맞는지, 공개 저장소인지 확인해 주세요.';
+    case 'source-missing':
+      return '링크가 가리키는 기록을 원본 저장소에서 찾을 수 없습니다. 브랜치가 다시 쓰였거나 저장소가 바뀌었을 수 있습니다. 최신 기록으로 대신 만들지 않습니다. 공유한 사람에게 회고 파일을 받아 열어 주세요.';
     case 'empty':
       return '이 저장소에는 아직 기록이 없습니다. 다른 저장소로 시작해 주세요.';
     case 'network':
@@ -46,7 +49,7 @@ const resumable = (e: CollectError) => ['network', 'rate-limited', 'aborted', 'l
 
 export function mountCollect(
   root: HTMLElement,
-  target: { owner: string; name: string },
+  target: { owner: string; name: string; link?: ShareSpec },
   env: CollectEnv,
   actions: { onDone(snapshot: Snapshot): void; onExit(): void },
 ) {
@@ -63,6 +66,10 @@ export function mountCollect(
   const exitButton = h('button', { class: 'button quiet', type: 'button', onclick: () => actions.onExit() }, '처음으로');
   const buttons = h('div', { class: 'collect-actions' }, stopButton, resumeButton, restartButton, exitButton);
 
+  const link = target.link ?? null;
+  const key = link ? shareKey(link) : jobKey(target.owner, target.name);
+  const startButton = h('button', { class: 'button primary', type: 'button', hidden: true }, '파도 만들기');
+  buttons.prepend(startButton);
   root.replaceChildren(
     h('section', { class: 'collect', 'aria-labelledby': 'collect-title', 'aria-busy': 'true' }, title, phase, facts, note, status, buttons),
   );
@@ -96,19 +103,22 @@ export function mountCollect(
     resumeButton.hidden = running || !error || !resumable(error) || error.code === 'rate-limited';
     // 처음부터 다시는 저장한 진행을 지운다. 이어받기로 풀리지 않고, 다시 읽으면 풀릴 수 있는 오류에만 둔다.
     restartButton.hidden = running || !error || !(error.code === 'invalid-response' || error.code === 'incomplete');
-    status.textContent = error ? errorText(error) : '';
+    // 링크로 연 수집에서 저장소가 없으면 “주소 확인”이 아니라 원본 부재를 알린다.
+    const shown = link && error?.code === 'not-found' ? ({ code: 'source-missing' } as const) : error;
+    status.textContent = shown ? errorText(shown) : '';
+    startButton.hidden = true;
   }
 
   async function run(fresh: boolean) {
     clearTimeout(waitTimer);
     setRunning(true, null);
-    const key = `${target.owner}/${target.name}`.toLowerCase();
     controller = new AbortController();
     const signal = controller.signal;
     const body = async () => {
       if (fresh) await env.store.remove(key);
       const saved = await env.store.load(key);
-      const c = saved ? new Collection(saved.job, saved.records) : new Collection(newJob(target.owner, target.name), []);
+      const job = link ? pinnedJob(link) : newJob(target.owner, target.name);
+      const c = saved ? new Collection(saved.job, saved.records) : new Collection(job, []);
       show(c.job);
       await runCollection(c, { fetch: env.fetch, store: env.store, now: Date.now, serverTime: env.serverTime, signal }, show);
       const snapshot = c.snapshot();
@@ -127,8 +137,8 @@ export function mountCollect(
       const error: CollectError = e instanceof CollectFailure ? e.error : { code: 'storage' };
       setRunning(false, error);
       // 다시 수집해도 같은 결과인 경우는 저장본을 남기지 않는다(이어받기 목록에 영영 남지 않게).
-      if (error.code === 'empty' || error.code === 'too-large' || error.code === 'not-found') {
-        void env.store.remove(`${target.owner}/${target.name}`.toLowerCase()).catch(() => undefined);
+      if (error.code === 'empty' || error.code === 'too-large' || error.code === 'not-found' || error.code === 'source-missing') {
+        void env.store.remove(key).catch(() => undefined);
       }
       if (error.code === 'rate-limited') {
         // 탭이 열려 있는 동안은 대기 시각이 지나면 스스로 이어받는다.
@@ -142,8 +152,30 @@ export function mountCollect(
   stopButton.addEventListener('click', () => controller?.abort());
   resumeButton.addEventListener('click', () => run(false));
   restartButton.addEventListener('click', () => run(true));
-  setRunning(true, null);
-  void run(false);
+  startButton.addEventListener('click', () => run(false));
+
+  if (link) {
+    // 링크는 같은 범위를 GitHub에서 다시 읽는다. 요청 한도를 쓰므로 먼저 알리고 시작한다(PRD §8·§9).
+    void env.store.load(key).then(
+      (saved) => {
+        if (disposed) return;
+        if (saved) return void run(false);
+        root.querySelector('.collect')?.setAttribute('aria-busy', 'false');
+        phase.textContent = `공유받은 회고 · 브랜치 ${nf.format(link.branches.length)}개`;
+        facts.hidden = true;
+        note.textContent =
+          '링크에는 기록이 아니라 범위만 담겨 있어, 공유한 시점의 같은 기록을 GitHub에서 다시 읽습니다. 토큰 없는 요청은 시간당 60회까지라 큰 저장소는 기다렸다 이어받습니다. 바로 보려면 공유한 사람에게 회고 파일을 받아 여세요.';
+        stopButton.hidden = resumeButton.hidden = restartButton.hidden = true;
+        startButton.hidden = false;
+        startButton.focus();
+      },
+      () => run(false),
+    );
+    startButton.addEventListener('click', () => (facts.hidden = false), { once: true });
+  } else {
+    setRunning(true, null);
+    void run(false);
+  }
 
   return {
     dispose() {

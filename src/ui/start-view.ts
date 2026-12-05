@@ -1,14 +1,15 @@
 import { waterMotion } from './water-motion';
 import { h } from './dom';
 import type { Ready } from './format';
+import type { ShareSpec } from '../domain/share-link';
 import { createSurfLayer, geometryFor } from './wave-svg';
 
 export interface StartActions {
   openExample(): void;
   openFile(file: File): void;
-  collect(repo: { owner: string; name: string }): void;
+  collect(repo: { owner: string; name: string; link?: ShareSpec }): void;
   /** 이어받을 수 있는 저장된 수집. */
-  savedJobs(): Promise<Array<{ input: { owner: string; name: string }; label: string; commitCount: number }>>;
+  savedJobs(): Promise<Array<{ input: { owner: string; name: string; link?: ShareSpec }; label: string; commitCount: number }>>;
 }
 
 /** 공개 저장소 주소를 owner/repo로 읽는다. 읽을 수 없으면 null. */

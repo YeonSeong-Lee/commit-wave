@@ -6,6 +6,7 @@
 import { WAVE_V1 } from '../domain/retrospective';
 import { SNAPSHOT_FORMAT, SNAPSHOT_FORMAT_VERSION, type BranchTip, type CommitRecord, type Snapshot } from '../domain/types';
 import { validateSnapshot } from '../domain/validate';
+import { shareKey, type ShareSpec } from '../domain/share-link';
 import {
   branchesUrl,
   checkNextUrl,
@@ -32,6 +33,10 @@ export interface Job {
   /** 저장 키: 입력한 owner/name의 소문자. */
   key: string;
   input: { owner: string; name: string };
+  /** 공유 링크로 연 수집: 브랜치·시각을 링크의 값으로 고정하고 브랜치 목록을 다시 읽지 않는다. */
+  pinned?: boolean;
+  /** 링크의 재현 규칙 버전(고정 수집만). 이어받을 때 같은 링크 키를 다시 만든다. */
+  ruleVersion?: string;
   repo: (RepoIdentity & { defaultBranch: string }) | null;
   observedFrom: string | null;
   observedUntil: string | null;
@@ -73,6 +78,20 @@ export interface CollectDeps {
 
 export function jobKey(owner: string, name: string): string {
   return `${owner}/${name}`.toLowerCase();
+}
+
+/** 공유 링크의 고정 범위로 수집을 만든다(PRD §9). 저장소 확인 뒤 바로 고정 SHA부터 읽는다. */
+export function pinnedJob(spec: ShareSpec): Job {
+  return {
+    ...newJob(spec.owner, spec.name),
+    key: shareKey(spec),
+    pinned: true,
+    ruleVersion: spec.ruleVersion,
+    branches: spec.branches.map((b) => ({ ...b })),
+    observedFrom: spec.observedFrom,
+    observedUntil: spec.observedUntil,
+    referenceTime: spec.referenceTime,
+  };
 }
 
 export function newJob(owner: string, name: string): Job {
@@ -206,8 +225,14 @@ export class Collection {
         }
         // 표기는 입력이 아니라 GitHub가 돌려준 이름을 쓴다.
         next.repo = { owner: d.owner.login, name: d.name, id: d.id, defaultBranch: d.default_branch };
-        next.observedFrom = await deps.serverTime();
-        next.next = { kind: 'branches', url: branchesUrl(next.repo) };
+        if (job.pinned) {
+          // 링크의 브랜치 SHA와 시각을 그대로 쓴다. 지금의 브랜치 목록으로 바꾸지 않는다.
+          next.queue = branchOrder(next.branches, next.repo.defaultBranch);
+          this.advance(next, this.completeSet);
+        } else {
+          next.observedFrom = await deps.serverTime();
+          next.next = { kind: 'branches', url: branchesUrl(next.repo) };
+        }
       } else if (job.next.kind === 'branches') {
         const res = await getJson<ApiBranch[]>(deps.fetch, job.next.url, opts);
         rate = res.rate;

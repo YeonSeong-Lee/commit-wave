@@ -7,6 +7,8 @@ import { idbStore, hostServerTime } from './collect/idb-store';
 import { mountCollect } from './ui/collect-view';
 import { mountStart, parseRepoInput } from './ui/start-view';
 import type { Snapshot } from './domain/types';
+import { decodeShareHash, encodeShareHash, type ShareSpec } from './domain/share-link';
+import type { Job } from './collect/collector';
 
 const app = document.getElementById('app')!;
 let view: ViewHandle | null = null;
@@ -39,13 +41,34 @@ function showRetrospective(ready: Ready) {
 
 async function savedJobs() {
   const jobs = await idbStore.list();
-  return jobs.map((j) => ({ input: j.input, label: `${j.repo?.owner ?? j.input.owner}/${j.repo?.name ?? j.input.name}`, commitCount: j.commitCount }));
+  return jobs.map((j) => ({
+    input: { ...j.input, link: linkOfJob(j) },
+    label: `${j.repo?.owner ?? j.input.owner}/${j.repo?.name ?? j.input.name}${j.pinned ? ' (링크)' : ''}`,
+    commitCount: j.commitCount,
+  }));
 }
 
-/** 수집은 #repo=owner/name 주소에서 한다. 새로고침하면 저장한 곳부터 이어받는다. */
-function collect(repo: { owner: string; name: string }) {
+/** 링크로 시작한 저장본에서 같은 링크 범위를 되살린다(같은 저장 키). */
+function linkOfJob(j: Job): ShareSpec | undefined {
+  if (!j.pinned || !j.ruleVersion || !j.observedFrom || !j.observedUntil || !j.referenceTime) return undefined;
+  return {
+    ruleVersion: j.ruleVersion,
+    owner: j.input.owner,
+    name: j.input.name,
+    branches: j.branches,
+    observedFrom: j.observedFrom,
+    observedUntil: j.observedUntil,
+    referenceTime: j.referenceTime,
+  };
+}
+
+/**
+ * 수집은 #repo=owner/name 주소에서, 링크로 연 수집은 #share?… 주소에서 한다.
+ * 새로고침하면 저장한 곳부터 이어받는다.
+ */
+function collect(repo: { owner: string; name: string; link?: ShareSpec }) {
   view?.dispose();
-  history.replaceState(null, '', `#repo=${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`);
+  history.replaceState(null, '', repo.link ? encodeShareHash(repo.link) : `#repo=${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`);
   document.title = `${repo.owner}/${repo.name} 수집 — 커밋의 파도`;
   view = mountCollect(app, repo, { store: idbStore, fetch: (url, init) => fetch(url, { ...init, headers: { accept: 'application/vnd.github+json' } }), serverTime: hostServerTime }, {
     onDone: (snapshot: Snapshot) => {
@@ -89,6 +112,14 @@ function repoFromHash(hash: string) {
 }
 
 const hashRepo = repoFromHash(location.hash);
+const shared = location.hash.startsWith('#share?') ? decodeShareHash(location.hash) : null;
 if (location.hash === '#example') openExample();
 else if (hashRepo) collect(hashRepo);
-else showStart();
+else if (shared?.ok) collect({ owner: shared.spec.owner, name: shared.spec.name, link: shared.spec });
+else if (shared && !shared.ok) {
+  showStart(
+    shared.error.code === 'unsupported-rule-version'
+      ? `이 링크는 지원하지 않는 규칙 버전(${shared.error.version})으로 만들어졌습니다. 최신 규칙으로 바꿔 열지 않습니다. 공유한 사람에게 회고 파일을 받아 주세요.`
+      : '공유 링크가 손상되었습니다. 링크를 다시 받거나 회고 파일로 열어 주세요.',
+  );
+} else showStart();

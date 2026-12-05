@@ -7,6 +7,7 @@ export const API_ORIGIN = 'https://api.github.com';
 
 export type CollectError =
   | { code: 'not-found' } // 주소 오류·저장소 부재·비공개
+  | { code: 'source-missing' } // 링크가 고정한 기록(SHA)을 원본에서 찾을 수 없음
   | { code: 'empty' } // 브랜치·기록이 없는 저장소
   | { code: 'network' } // 연결 또는 본문 수신 실패: 같은 다음 페이지부터 다시
   | { code: 'rate-limited'; until: number } // 이 시각(epoch ms) 이후 이어받기
@@ -93,6 +94,8 @@ export async function getJson<T>(
   if (until !== null) throw new CollectFailure({ code: 'rate-limited', until });
   if (res.status === 404 || res.status === 451 || res.status === 403) throw new CollectFailure({ code: 'not-found' });
   if (res.status === 409) throw new CollectFailure({ code: 'empty' });
+  // 커밋 목록의 sha가 저장소에 없으면 422다. 최신 기록으로 대신하지 않는다.
+  if (res.status === 422) throw new CollectFailure({ code: 'source-missing' });
   if (res.status >= 500) throw new CollectFailure({ code: 'network' });
   if (!res.ok) throw new CollectFailure({ code: 'invalid-response', detail: `status ${res.status}` });
   let data: T;

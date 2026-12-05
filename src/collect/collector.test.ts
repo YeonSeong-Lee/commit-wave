@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { CommitRecord } from '../domain/types';
 import { rng, shaOf } from '../domain/test-helpers';
 import { branchMembership } from '../domain/retrospective';
-import { Collection, MAX_COMMITS, newJob, runCollection, type CollectDeps, type JobStore } from './collector';
+import { Collection, MAX_COMMITS, newJob, pinnedJob, runCollection, type CollectDeps, type JobStore } from './collector';
+import { shareSpecOf } from '../domain/share-link';
 import { fakeGitHub, memoryStore, type FakeOptions, type FakeRepo } from './fake-github';
 import { CollectFailure, checkNextUrl, nextLink, rateLimitUntil } from './github';
 
@@ -158,6 +159,36 @@ describe('수집 (C01·C05)', () => {
   it('이메일을 보관하지 않는다', async () => {
     const { snapshot } = await collect(randomRepo(2, 30, 1));
     expect(JSON.stringify(snapshot)).not.toContain('@example.com');
+  });
+});
+
+describe('링크로 다시 수집 (F02)', () => {
+  it('고정 범위를 다시 읽어 같은 회고 자료를 얻고, 브랜치 목록을 다시 묻지 않는다', async () => {
+    const repo = randomRepo(21, 300, 6);
+    const first = await collect(repo);
+    // 공유 뒤 저장소에 새 커밋과 브랜치가 생겨도 링크의 범위는 그대로다.
+    const later = structuredClone(repo);
+    const tip = later.commits.at(-1)!;
+    later.commits.push({ ...tip, sha: shaOf(9_000_001), parents: [tip.sha], message: '공유 뒤 기록' });
+    later.branches[0]!.sha = shaOf(9_000_001);
+    later.branches.push({ name: 'zz-new', sha: shaOf(9_000_001) });
+    const gh = fakeGitHub(later);
+    const c = new Collection(pinnedJob(shareSpecOf(first.snapshot)), []);
+    await runCollection(c, deps(gh.fetch, memoryStore()));
+    expect(c.snapshot()).toEqual(first.snapshot);
+    expect(gh.log.some((u) => u.includes('/branches'))).toBe(false);
+  });
+
+  it('고정 SHA를 원본에서 찾을 수 없으면 최신 기록으로 대신하지 않는다', async () => {
+    const repo = randomRepo(22, 80, 1);
+    const spec = shareSpecOf((await collect(repo)).snapshot);
+    const rewritten = { ...repo, branches: [{ name: 'main', sha: repo.commits[10]!.sha }] };
+    const gh = fakeGitHub(rewritten);
+    const missing = { ...spec, branches: [{ name: 'main', sha: shaOf(8_888_888) }] };
+    const base = gh.fetch;
+    const fetch = async (url: string) => (url.includes(`sha=${shaOf(8_888_888)}`) ? new Response('{"message":"No commit found for SHA"}', { status: 422 }) : base(url));
+    const c = new Collection(pinnedJob(missing), []);
+    expect((await failure(runCollection(c, deps(fetch, memoryStore())))).code).toBe('source-missing');
   });
 });
 

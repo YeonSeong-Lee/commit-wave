@@ -156,3 +156,54 @@ test('잘못된 수집 주소로 열어도 시작 화면이 뜬다', async ({ pa
   await page.goto('/#repo=%E0%A4%A');
   await expect(page.getByRole('button', { name: '우리의 파도 만들기' })).toBeVisible();
 });
+
+test('링크를 복사해 열면 같은 범위를 다시 읽어 같은 회고가 된다 (F02)', async ({ page, context, browserName }, testInfo) => {
+  test.skip(browserName !== 'chromium');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const repo = repoOf(230);
+  const mock = await mockGitHub(context, repo);
+  await start(page, 'surf/board');
+  await expect(page.locator('.hud-count strong')).toBeVisible({ timeout: 15_000 });
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  const facts = await page.locator('.finale-facts').innerText();
+  await page.getByRole('button', { name: '링크 복사' }).click();
+  await expect(page.locator('.share-status')).toContainText('링크를 복사했습니다');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toContain('#share?');
+  expect(link).not.toContain('기록 1'); // 기록이 아니라 범위만 담는다.
+
+  // 받은 사람: 먼저 알리고, 시작해야 요청한다.
+  const before = mock.log.length;
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(other.getByRole('button', { name: '파도 만들기', exact: true })).toBeVisible();
+  await expect(other.locator('.collect')).toContainText('시간당 60회');
+  expect(mock.log.length).toBe(before);
+  await other.getByRole('button', { name: '파도 만들기', exact: true }).click();
+  await expect(other.locator('.hud-count strong')).toBeVisible({ timeout: 15_000 });
+  await other.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  expect(await other.locator('.finale-facts').innerText()).toBe(facts);
+  expect(mock.log.slice(before).some((u) => u.includes('/branches'))).toBe(false);
+  void testInfo;
+});
+
+test('지원하지 않는 규칙 버전의 링크는 열지 않는다 (F02)', async ({ page }) => {
+  const sha = 'a'.repeat(40);
+  await page.goto(`/#share?rule=wave-v9&repo=surf%2Fboard&from=2026-12-05T00%3A00%3A00.000Z&until=2026-12-05T00%3A00%3A01.000Z&ref=2026-12-05T00%3A00%3A01.000Z&b=main~${sha}`);
+  await expect(page.getByRole('status')).toContainText('지원하지 않는 규칙 버전(wave-v9)');
+  await expect(page.getByRole('button', { name: '파도 만들기', exact: true })).toHaveCount(0);
+});
+
+test('링크의 기록이 원본에 없으면 사유를 알리고 최신 기록으로 대신하지 않는다 (F02)', async ({ page }) => {
+  const repo = repoOf(20);
+  const mock = await mockGitHub(page, repo);
+  const missing = 'f'.repeat(40);
+  await page.route(`https://api.github.com/**/commits?sha=${missing}**`, (route) =>
+    route.fulfill({ status: 422, headers: { 'access-control-allow-origin': '*' }, body: '{"message":"No commit found for SHA"}' }),
+  );
+  await page.goto(`/#share?rule=wave-v1&repo=Surf%2FBoard&from=2026-12-05T00%3A00%3A00.000Z&until=2026-12-05T00%3A00%3A01.000Z&ref=2026-12-05T00%3A00%3A01.000Z&b=main~${missing}`);
+  await page.getByRole('button', { name: '파도 만들기', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('원본 저장소에서 찾을 수 없습니다');
+  await expect(page.locator('.hud-count')).toHaveCount(0);
+  expect(mock.log.some((u) => u.includes(repo.branches[0]!.sha))).toBe(false);
+});

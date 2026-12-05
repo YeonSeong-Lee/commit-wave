@@ -665,6 +665,24 @@ a {
   font-size: 1.125rem;
 }
 
+.share-status:not(:empty) {
+  display: grid;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.share-field {
+  width: 100%;
+  min-block-size: 44px;
+  padding: 0.5rem 0.8rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  background: var(--foam);
+  color: var(--ink);
+  font: 400 0.875rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 /* ---------- 대화상자 ---------- */
 dialog.sheet {
   width: min(40rem, calc(100% - 2 * var(--gutter)));
