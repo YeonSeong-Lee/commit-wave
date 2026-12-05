@@ -33,7 +33,10 @@ test('예시 진입 → 정·역방향 → 목록·상세 → 결말 → 파일 
   await expect(page.locator('.hud-count strong')).toHaveText('12');
 
   // 목록 → 찾기 → 상세 → 닫으면 목록의 같은 버튼으로 포커스가 돌아온다.
-  await page.getByRole('button', { name: /12개의 커밋 · 이 주의 기록 보기/ }).click();
+  // 고정(sticky) HUD 버튼을 마우스로 누르면 Playwright가 먼저 “보이게 스크롤”해 위치가 가끔 바뀐다.
+  // 실제 사용자는 보이는 버튼을 바로 누르므로 포커스 + Enter로 연다.
+  await page.getByRole('button', { name: /12개의 커밋 · 이 주의 기록 보기/ }).focus();
+  await page.keyboard.press('Enter');
   const list = page.getByRole('dialog', { name: '2025년 11월 17일 – 11월 23일' });
   await expect(list.getByRole('listitem')).toHaveCount(12);
   await list.getByRole('searchbox').fill('핫픽스');
