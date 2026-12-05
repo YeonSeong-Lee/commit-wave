@@ -25,3 +25,14 @@
 6. 모의 API 검사와 실제 저장소 확인을 함께 진행하고, 명세와 코드 품질을 별도로 리뷰한다.
 
 과거 테스트 수나 성공 로그는 새 프로젝트의 검증 결과가 아니다. 새 구현이 생기면 해당 코드로 다시 검증한다.
+
+## 실행과 검사
+
+```sh
+npm install
+npm run dev        # 개발 서버
+npm test           # 집계·수면·탐색·파일 검증 단위 검사 (Vitest)
+npm run e2e        # 데스크톱·모바일 브라우저 흐름 (Playwright, 포트 4317)
+npm run build      # 타입 검사 후 빌드
+node scripts/make-example.mjs   # 예시 회고 파일 다시 만들기
+```

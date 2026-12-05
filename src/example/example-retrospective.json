@@ -1,0 +1,424 @@
+{
+  "format": "commit-wave-retrospective",
+  "formatVersion": 1,
+  "ruleVersion": "wave-v1",
+  "example": true,
+  "repo": {
+    "owner": "example",
+    "name": "seaside-diary-with-a-rather-long-repository-name"
+  },
+  "branches": [
+    {
+      "name": "main",
+      "sha": "7c9c27d8454269e9cc7000fbfddcd7f6addb8a00"
+    },
+    {
+      "name": "feature/surf-mode-with-a-really-long-branch-name-for-layout",
+      "sha": "d21120eba8a15699bb5af5ca199c2469d4defb63"
+    }
+  ],
+  "observedFrom": "2026-03-20T09:00:00+09:00",
+  "observedUntil": "2026-03-20T09:00:02+09:00",
+  "referenceTime": "2026-03-20T09:00:02+09:00",
+  "commits": [
+    {
+      "sha": "5522b414b1bb119e7eb6ee67b926ac06542f0367",
+      "parents": [],
+      "message": "첫 기록: 바닷가 일기 프로젝트를 시작합니다",
+      "authorName": "한서연",
+      "authorDate": "2025-09-01T10:12:00+09:00",
+      "committerDate": "2025-09-01T10:12:00+09:00"
+    },
+    {
+      "sha": "fb8140dd09a1b033b6be2ce925035046c5e1b0a4",
+      "parents": [
+        "5522b414b1bb119e7eb6ee67b926ac06542f0367"
+      ],
+      "message": "README에 우리가 만들고 싶은 것 적어 두기",
+      "authorName": "한서연",
+      "authorDate": "2025-09-01T22:40:00+09:00",
+      "committerDate": "2025-09-01T22:40:00+09:00"
+    },
+    {
+      "sha": "a57d17633dff1318f6627828ede2b397def61f0a",
+      "parents": [
+        "fb8140dd09a1b033b6be2ce925035046c5e1b0a4"
+      ],
+      "message": "일기 목록 화면 뼈대 만들기",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-09-03T14:05:00+09:00",
+      "committerDate": "2025-09-03T14:05:00+09:00"
+    },
+    {
+      "sha": "3d4d1ec7a756e80df328e798742573371ee0f4b5",
+      "parents": [
+        "a57d17633dff1318f6627828ede2b397def61f0a"
+      ],
+      "message": "날짜를 한국 시간으로 보여 주기\n\n서버는 UTC로 저장하고 화면에서만 Asia/Seoul로 바꾼다.\n여행 중에 쓴 일기도 같은 날짜로 묶이도록 했다.",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-09-09T09:30:00+09:00",
+      "committerDate": "2025-09-09T09:30:00+09:00"
+    },
+    {
+      "sha": "0d230bcc712713e87cbc3b2702a532eeec40dd9c",
+      "parents": [
+        "3d4d1ec7a756e80df328e798742573371ee0f4b5"
+      ],
+      "message": "사진 첨부 버튼 추가",
+      "authorName": "minjun-kim",
+      "authorDate": "2025-09-10T18:22:00+09:00",
+      "committerDate": "2025-09-10T18:22:00+09:00"
+    },
+    {
+      "sha": "2f8debc2181b1c36dd3d665eeafdb2e83c070eb9",
+      "parents": [
+        "0d230bcc712713e87cbc3b2702a532eeec40dd9c"
+      ],
+      "message": "첫 사용자 인터뷰 메모 정리",
+      "authorName": "한서연",
+      "authorDate": "2025-09-24T11:48:00+09:00",
+      "committerDate": "2025-09-24T11:48:00+09:00"
+    },
+    {
+      "sha": "9336a5e7ecb99a0ebf464ad919824864b75384ec",
+      "parents": [
+        "2f8debc2181b1c36dd3d665eeafdb2e83c070eb9"
+      ],
+      "message": "사진이 많을 때 목록이 느려지는 문제 고치기",
+      "authorName": "minjun-kim",
+      "authorDate": "2025-10-06T16:31:00+09:00",
+      "committerDate": "2025-10-06T16:31:00+09:00"
+    },
+    {
+      "sha": "d9ad7a1eb208f2e664d391f30b6ca085b35760c7",
+      "parents": [
+        "9336a5e7ecb99a0ebf464ad919824864b75384ec"
+      ],
+      "message": "자정 직전에 저장한 일기가 다음 날로 넘어가던 버그 수정",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-10-08T23:58:00+09:00",
+      "committerDate": "2025-10-08T23:58:00+09:00"
+    },
+    {
+      "sha": "601a612b6e158abcf6e09ec9bcfe6bd17f9c832a",
+      "parents": [
+        "d9ad7a1eb208f2e664d391f30b6ca085b35760c7"
+      ],
+      "message": "Bump vite from 8.3.0 to 8.4.0",
+      "authorName": "dependabot[bot]",
+      "authorDate": "2025-10-15T13:00:00+09:00",
+      "committerDate": "2025-10-15T13:00:00+09:00"
+    },
+    {
+      "sha": "2e9df725121c133b03e69156f6f476973809af48",
+      "parents": [
+        "601a612b6e158abcf6e09ec9bcfe6bd17f9c832a"
+      ],
+      "message": "서핑 모드 실험: 일기를 파도 높이로 보여 주기",
+      "authorName": "minjun-kim",
+      "authorDate": "2025-10-20T10:10:00+09:00",
+      "committerDate": "2025-10-20T10:10:00+09:00"
+    },
+    {
+      "sha": "688796076f66d5dd576a82ba923b3a25ac9eab42",
+      "parents": [
+        "2e9df725121c133b03e69156f6f476973809af48"
+      ],
+      "message": "파도 사이 간격을 날짜 길이에 맞추기",
+      "authorName": "minjun-kim",
+      "authorDate": "2025-10-22T21:15:00+09:00",
+      "committerDate": "2025-10-22T21:15:00+09:00"
+    },
+    {
+      "sha": "31489e5f6de805aea54ed5f20f0315e355d64d56",
+      "parents": [
+        "688796076f66d5dd576a82ba923b3a25ac9eab42"
+      ],
+      "message": "서핑 모드 문구 다듬기 — “그날의 파도”",
+      "authorName": "한서연",
+      "authorDate": "2025-10-27T15:40:00+09:00",
+      "committerDate": "2025-10-27T15:40:00+09:00"
+    },
+    {
+      "sha": "d82b78dbdcafc252eb6d4333c6ffe8d79f557837",
+      "parents": [
+        "601a612b6e158abcf6e09ec9bcfe6bd17f9c832a"
+      ],
+      "message": "로그인 없이도 일기를 내보낼 수 있게 하기",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-10-23T09:05:00+09:00",
+      "committerDate": "2025-10-23T09:05:00+09:00"
+    },
+    {
+      "sha": "b40fe7a594d07d63c158089c8ce843d83a18e079",
+      "parents": [
+        "d82b78dbdcafc252eb6d4333c6ffe8d79f557837",
+        "31489e5f6de805aea54ed5f20f0315e355d64d56"
+      ],
+      "message": "Merge branch 'feature/surf-mode-with-a-really-long-branch-name-for-layout'",
+      "authorName": "한서연",
+      "authorDate": "2025-10-29T19:00:00+09:00",
+      "committerDate": "2025-10-29T19:00:00+09:00"
+    },
+    {
+      "sha": "34abaddfb58bc9d2d01e8c54ce0741b788c99c9e",
+      "parents": [
+        "b40fe7a594d07d63c158089c8ce843d83a18e079"
+      ],
+      "message": "11월 출시 준비 목록 만들기",
+      "authorName": "한서연",
+      "authorDate": "2025-11-03T10:00:00+09:00",
+      "committerDate": "2025-11-03T10:00:00+09:00"
+    },
+    {
+      "sha": "0ed78369bc778f1fdcc682dbf7962d5609e51f28",
+      "parents": [
+        "34abaddfb58bc9d2d01e8c54ce0741b788c99c9e"
+      ],
+      "message": "긴 일기 본문이 카드 밖으로 넘치지 않게 하기",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-11-05T17:20:00+09:00",
+      "committerDate": "2025-11-05T17:20:00+09:00"
+    },
+    {
+      "sha": "f28cde829d40c31f6da368077bc7b50c0e04cc16",
+      "parents": [
+        "0ed78369bc778f1fdcc682dbf7962d5609e51f28"
+      ],
+      "message": "출시 주간 시작",
+      "authorName": "한서연",
+      "authorDate": "2025-11-17T09:01:00+09:00",
+      "committerDate": "2025-11-17T09:01:00+09:00"
+    },
+    {
+      "sha": "3683d9fb16b244f401e4c4bebdf821ee5687c8a6",
+      "parents": [
+        "f28cde829d40c31f6da368077bc7b50c0e04cc16"
+      ],
+      "message": "접근성: 버튼마다 읽을 수 있는 이름 붙이기",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-11-17T11:34:00+09:00",
+      "committerDate": "2025-11-17T11:34:00+09:00"
+    },
+    {
+      "sha": "2eee4c6881eef54cea2e82457c58ab665da36310",
+      "parents": [
+        "3683d9fb16b244f401e4c4bebdf821ee5687c8a6"
+      ],
+      "message": "저장 실패 시 다시 시도 안내 추가",
+      "authorName": "minjun-kim",
+      "authorDate": "2025-11-17T15:02:00+09:00",
+      "committerDate": "2025-11-17T15:02:00+09:00"
+    },
+    {
+      "sha": "7c8156e7cd843dfce1b6af58a52e5a97be2a9650",
+      "parents": [
+        "2eee4c6881eef54cea2e82457c58ab665da36310"
+      ],
+      "message": "모바일에서 키보드가 입력창을 가리는 문제",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-11-18T10:40:00+09:00",
+      "committerDate": "2025-11-18T10:40:00+09:00"
+    },
+    {
+      "sha": "ee6f58aa3d6bf0c6ec9f2c4e36dcd29f542ccaf4",
+      "parents": [
+        "7c8156e7cd843dfce1b6af58a52e5a97be2a9650"
+      ],
+      "message": "출시 문구 최종안",
+      "authorName": "한서연",
+      "authorDate": "2025-11-18T16:55:00+09:00",
+      "committerDate": "2025-11-18T16:55:00+09:00"
+    },
+    {
+      "sha": "8382724a87154c89ee5c52a9ccc2a3e3cfa85afb",
+      "parents": [
+        "ee6f58aa3d6bf0c6ec9f2c4e36dcd29f542ccaf4"
+      ],
+      "message": "이미지 압축 품질 조정",
+      "authorName": "minjun-kim",
+      "authorDate": "2025-11-18T23:12:00+09:00",
+      "committerDate": "2025-11-18T23:12:00+09:00"
+    },
+    {
+      "sha": "9b3cedea5571c3b77833f5885e3053b10c659055",
+      "parents": [
+        "8382724a87154c89ee5c52a9ccc2a3e3cfa85afb"
+      ],
+      "message": "오프라인일 때 쓰던 일기 지키기\n\n네트워크가 끊겨도 입력한 내용을 기기에 먼저 저장하고,\n연결되면 다시 올린다. 저장에 실패하면 실패했다고 정직하게 알린다.",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-11-19T08:30:00+09:00",
+      "committerDate": "2025-11-19T08:30:00+09:00"
+    },
+    {
+      "sha": "5ab442a7fe253afa05e4ebe4ab8958a44659d9af",
+      "parents": [
+        "9b3cedea5571c3b77833f5885e3053b10c659055"
+      ],
+      "message": "출시 전 마지막 점검 목록 정리",
+      "authorName": "한서연",
+      "authorDate": "2025-11-19T14:14:00+09:00",
+      "committerDate": "2025-11-19T14:14:00+09:00"
+    },
+    {
+      "sha": "5ff0f09e61eb959e09b58a92184a811e4a813e75",
+      "parents": [
+        "5ab442a7fe253afa05e4ebe4ab8958a44659d9af"
+      ],
+      "message": "새벽 핫픽스: 첫 실행 화면이 비어 보이던 문제",
+      "authorName": "minjun-kim",
+      "authorDate": "2025-11-20T02:03:00+09:00",
+      "committerDate": "2025-11-20T02:03:00+09:00"
+    },
+    {
+      "sha": "8b65f7f45c71af269c139f3047573f7afacc20ab",
+      "parents": [
+        "5ff0f09e61eb959e09b58a92184a811e4a813e75"
+      ],
+      "message": "버전 1.0.0",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-11-20T13:45:00+09:00",
+      "committerDate": "2025-11-20T13:45:00+09:00"
+    },
+    {
+      "sha": "9e616a5bda168666f0fc19913aff6acd15caeebb",
+      "parents": [
+        "8b65f7f45c71af269c139f3047573f7afacc20ab"
+      ],
+      "message": "출시했습니다. 함께해 줘서 고마워요",
+      "authorName": "한서연",
+      "authorDate": "2025-11-21T18:00:00+09:00",
+      "committerDate": "2025-11-21T18:00:00+09:00"
+    },
+    {
+      "sha": "8870e96fe1ba924dc1c9b8fbe0bec58c1c20565e",
+      "parents": [
+        "9e616a5bda168666f0fc19913aff6acd15caeebb"
+      ],
+      "message": "출시 후 첫 버그 리포트 반영",
+      "authorName": "minjun-kim",
+      "authorDate": "2025-11-22T11:11:00+09:00",
+      "committerDate": "2025-11-22T11:11:00+09:00"
+    },
+    {
+      "sha": "66ecb7c8a4a7e841749b883a426dd3f973e1238a",
+      "parents": [
+        "8870e96fe1ba924dc1c9b8fbe0bec58c1c20565e"
+      ],
+      "message": "사용자 의견 모아 두는 문서 추가",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2025-11-26T20:30:00+09:00",
+      "committerDate": "2025-11-26T20:30:00+09:00"
+    },
+    {
+      "sha": "e098537c1c136b94844f17137e19ead36a85c505",
+      "parents": [
+        "66ecb7c8a4a7e841749b883a426dd3f973e1238a"
+      ],
+      "message": "한 해 돌아보기 화면 초안",
+      "authorName": "한서연",
+      "authorDate": "2025-12-30T22:10:00+09:00",
+      "committerDate": "2025-12-30T22:10:00+09:00"
+    },
+    {
+      "sha": "a7810ec0a317a9b259398be90ed7eaec6517a384",
+      "parents": [
+        "e098537c1c136b94844f17137e19ead36a85c505"
+      ],
+      "message": "새해 첫 기록: 올해 하고 싶은 것들",
+      "authorName": "한서연",
+      "authorDate": "2026-01-02T10:00:00+09:00",
+      "committerDate": "2026-01-02T10:00:00+09:00"
+    },
+    {
+      "sha": "b8e65b685ba1c637d90a519bba76cff8ca2bc867",
+      "parents": [
+        "a7810ec0a317a9b259398be90ed7eaec6517a384"
+      ],
+      "message": "연도별 묶음이 12월 마지막 주에서 끊기던 문제",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2026-01-07T15:25:00+09:00",
+      "committerDate": "2026-01-07T15:25:00+09:00"
+    },
+    {
+      "sha": "7a29b3277fc23104be6b595bcec6c3ace45b8abd",
+      "parents": [
+        "b8e65b685ba1c637d90a519bba76cff8ca2bc867"
+      ],
+      "message": "사진 없는 일기도 표지 색을 갖게 하기",
+      "authorName": "minjun-kim",
+      "authorDate": "2026-01-13T09:50:00+09:00",
+      "committerDate": "2026-01-13T09:50:00+09:00"
+    },
+    {
+      "sha": "b9f435280d250c94ea7e71fb5af3027bf0d9f3e1",
+      "parents": [
+        "7a29b3277fc23104be6b595bcec6c3ace45b8abd"
+      ],
+      "message": "Bump typescript from 6.0.3 to 7.0.1",
+      "authorName": "dependabot[bot]",
+      "authorDate": "2026-01-16T17:05:00+09:00",
+      "committerDate": "2026-01-16T17:05:00+09:00"
+    },
+    {
+      "sha": "88a71ad00ed9e68be901b820decc76f14d520b99",
+      "parents": [
+        "b9f435280d250c94ea7e71fb5af3027bf0d9f3e1"
+      ],
+      "message": "다시 시작: 봄 업데이트 계획",
+      "authorName": "한서연",
+      "authorDate": "2026-02-23T10:30:00+09:00",
+      "committerDate": "2026-02-23T10:30:00+09:00"
+    },
+    {
+      "sha": "22458eee15a12e025efcf6441047f99d81dafc6b",
+      "parents": [
+        "88a71ad00ed9e68be901b820decc76f14d520b99"
+      ],
+      "message": "일기 검색에 작성자 이름 포함",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2026-02-24T14:00:00+09:00",
+      "committerDate": "2026-02-24T14:00:00+09:00"
+    },
+    {
+      "sha": "217fd51d1b43ae85be0f2d9c3994fdb18cc76184",
+      "parents": [
+        "22458eee15a12e025efcf6441047f99d81dafc6b"
+      ],
+      "message": "아주 긴 제목과 영어가 섞인 문장도 줄바꿈이 자연스럽게: “Sea breeze, 바닷바람, and the long long afternoon we never wanted to end”",
+      "authorName": "minjun-kim",
+      "authorDate": "2026-02-26T16:45:00+09:00",
+      "committerDate": "2026-02-26T16:45:00+09:00"
+    },
+    {
+      "sha": "59acef6d1cd1ec7a4306eea1b88d6a6257518dcd",
+      "parents": [
+        "217fd51d1b43ae85be0f2d9c3994fdb18cc76184"
+      ],
+      "message": "봄 업데이트 1.1.0",
+      "authorName": "한서연",
+      "authorDate": "2026-03-04T11:20:00+09:00",
+      "committerDate": "2026-03-04T11:20:00+09:00"
+    },
+    {
+      "sha": "7c9c27d8454269e9cc7000fbfddcd7f6addb8a00",
+      "parents": [
+        "59acef6d1cd1ec7a4306eea1b88d6a6257518dcd"
+      ],
+      "message": "마지막 정리: 다음 계절에 다시 만나요",
+      "authorName": "Park Jiwoo",
+      "authorDate": "2026-03-18T19:30:00+09:00",
+      "committerDate": "2026-03-18T19:30:00+09:00"
+    },
+    {
+      "sha": "d21120eba8a15699bb5af5ca199c2469d4defb63",
+      "parents": [
+        "31489e5f6de805aea54ed5f20f0315e355d64d56"
+      ],
+      "message": "서핑 모드 다음 실험: 파도 위에 그날의 사진 띄우기",
+      "authorName": "minjun-kim",
+      "authorDate": "2026-03-05T21:00:00+09:00",
+      "committerDate": "2026-03-05T21:00:00+09:00"
+    }
+  ]
+}

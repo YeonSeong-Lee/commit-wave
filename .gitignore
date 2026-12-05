@@ -8,3 +8,4 @@ artifacts.local/
 .env
 .env.*
 !.env.example
+.vitest/

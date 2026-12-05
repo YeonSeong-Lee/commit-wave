@@ -1,0 +1,256 @@
+import { WAVE_V1 } from '../domain/retrospective';
+import { overviewColumns, sampleSurface, surfaceHeight } from '../domain/surface';
+import { s } from './dom';
+import { breakingFoam, coast, summerCloud, surfer } from './surf-art';
+import type { Ready } from './format';
+
+const f = WAVE_V1.minDisplayRatio;
+/** f에 해당하는 높이가 8 CSS px 이상이 되게 하는 최소 최대 높이(PRD §5.2-8). */
+export const MIN_MAX_HEIGHT = Math.ceil(8 / f);
+
+export interface WaveGeometry {
+  bucketWidth: number;
+  maxHeight: number;
+  seaLevel: number;
+  width: number;
+  height: number;
+}
+
+export function geometryFor(stageWidth: number, stageHeight: number): WaveGeometry {
+  const maxHeight = Math.max(MIN_MAX_HEIGHT, Math.round(stageHeight * 0.58));
+  const bucketWidth = Math.round(Math.max(140, Math.min(420, stageWidth / 3), maxHeight * 1.5));
+  const seaLevel = Math.round(stageHeight * 0.8);
+  return { bucketWidth, maxHeight, seaLevel, width: stageWidth, height: stageHeight };
+}
+
+// From the crest to the trough, in fractions of the half-bucket width and drop.
+// The lip doubles back in x, leaving open sky between the lip and the barrel.
+const barrel = [
+  [0, 0, .23, 0, .48, .09, .44, .34],
+  [.44, .34, .43, .40, .39, .44, .35, .43],
+  [.35, .43, .42, .24, .23, .16, .14, .28],
+  [.14, .28, -.04, .49, .12, .78, .42, .90],
+  [.42, .90, .62, .98, .82, 1, 1, 1],
+] as const;
+
+function frameOfBreaker(display: number[], index: number, g: WaveGeometry) {
+  const peak = display[index]! * g.maxHeight;
+  const drop = peak - surfaceHeight(display, index + 1, f) * g.maxHeight;
+  return { x: (index + .5) * g.bucketWidth, y: g.seaLevel - peak, span: g.bucketWidth / 2, drop };
+}
+
+function surfPoint(display: number[], u: number, g: WaveGeometry) {
+  const index = Math.floor(u);
+  const phase = u - index;
+  if (phase <= .5 || index < 0 || index >= display.length || display[index] === 0) {
+    return { x: u * g.bucketWidth, y: g.seaLevel - surfaceHeight(display, u, f) * g.maxHeight };
+  }
+  const frame = frameOfBreaker(display, index, g);
+  // Short waves stay ripples. Taller waves pitch further out over the trough.
+  const strength = Math.min(1, frame.drop / 70);
+  const progress = (phase - .5) * 2 * barrel.length;
+  const segment = Math.min(barrel.length - 1, Math.floor(progress));
+  const t = progress - segment, a = 1 - t;
+  const [x0,y0,x1,y1,x2,y2,x3,y3] = barrel[segment]!;
+  const cubic = (p0: number, p1: number, p2: number, p3: number) =>
+    a ** 3 * p0 + 3 * a * a * t * p1 + 3 * a * t * t * p2 + t ** 3 * p3;
+  const x = cubic(x0,x1,x2,x3) * strength + (phase - .5) * 2 * (1 - strength);
+  return { x: frame.x + x * frame.span, y: frame.y + cubic(y0,y1,y2,y3) * frame.drop };
+}
+
+function crestPath(display: number[], g: WaveGeometry, samplesPerBucket: number): string {
+  let d = `M${-g.width},${g.seaLevel}`;
+  for (let i = 0; i <= display.length * samplesPerBucket; i++) {
+    const p = surfPoint(display, i / samplesPerBucket, g);
+    d += ` L${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+  }
+  return `${d} L${display.length * g.bucketWidth + g.width},${g.seaLevel}`;
+}
+
+export interface SurfLayer {
+  svg: SVGSVGElement;
+  /** 축 좌표 u를 기준선 x에 놓는다. */
+  moveTo(u: number): void;
+}
+
+/** 서핑 화면의 수면. 한 번 그리고 transform으로만 움직인다. */
+export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number): SurfLayer {
+  const display = r.buckets.map((b) => b.display);
+  const world = s('g', { class: 'world' });
+  const crest = crestPath(display, g, 80);
+  const bottomRight = display.length * g.bucketWidth + g.width;
+  const water = crest + ` L${bottomRight},${g.height} H${-g.width} Z`;
+  const horizon = Math.round(g.seaLevel * .8);
+  const distant = coast(g.width, horizon, false);
+  const headland = coast(g.width, horizon + 8, true);
+  const defs = s('defs', {},
+    s('linearGradient', { id: 'water-depth', x1: 0, x2: 0, y1: 0, y2: 1 },
+      s('stop', { offset: 0, 'stop-color': '#43afb2' }),
+      s('stop', { offset: '.55', 'stop-color': '#247b93' }),
+      s('stop', { offset: 1, 'stop-color': '#164d70' })),
+    s('clipPath', { id: 'water-mask' }, s('path', { d: water })),
+  );
+  const inside = s('g', { 'clip-path': 'url(#water-mask)' });
+  // Hard shadow bands lean along the face of the wave, as on a painted cel.
+  inside.append(
+    s('path', { d: water, transform: 'translate(11,13)', fill: '#298e9e' }),
+    s('path', { d: water, transform: 'translate(26,38)', fill: '#236d88' }),
+    s('path', { d: water, transform: 'translate(39,66)', fill: 'url(#water-depth)' }),
+  );
+  const spray = s('g', { class: 'breaking-spray', fill: '#fff8e3' });
+  const droplets = new Map<number, SVGGElement>();
+  for (const bucket of r.buckets) {
+    const { x, y, span, drop } = frameOfBreaker(display, bucket.index, g);
+    if (drop < 70) continue;
+    const transform = `translate(${x},${y}) scale(${span / 100},${drop / 100})`;
+    inside.append(s('g', { transform }, breakingFoam()));
+    const falling = s('g', {},
+      s('path', { class: 'lip-drip', d: 'M42 41q5-3 7-10 3 7-5 13Zm-5 5q2-2 3-1 2 4-2 6-2-1-1-5Zm5 9q1-3 2-2 2 2 0 5-2 1-2-3Z' }),
+    );
+    droplets.set(bucket.index, falling);
+    spray.append(s('g', { transform }, falling));
+  }
+  const sea = s('g', { class: 'idle-swell' });
+  sea.append(s('path', { fill: '#6ec9b7', d: water }), inside, s('path', { class: 'crest', d: crest }), spray);
+
+  world.append(sea);
+
+  // 연도 표식만 남긴다. 기간과 수는 화면 위의 숫자가 알려 준다.
+  for (const ym of r.years) {
+    const x = Math.max(0, ym.axisPosition) * g.bucketWidth;
+    world.append(
+      s('line', { class: 'year-line', x1: x, x2: x, y1: 28, y2: g.seaLevel }),
+      s('text', { class: 'year-label', x: x + 6, y: 46 }, String(ym.year)),
+    );
+  }
+
+  // Narrow, broken highlights in the distance, broader ones close to the viewer.
+  // All positions are below the still-water line, including across empty weeks.
+  const glints = s('g', { class: 'water-reflections', fill: '#c0e9da', opacity: .5 });
+  for (let row = 0; row < 4; row++) {
+    const group = s('g', { class: 'glint-row', style: `--delay:${-row * 1.8}s;--period:${5 + row * .9}s` });
+    const spacing = 97 + row * 23;
+    const y = g.seaLevel + (g.height - g.seaLevel) * (.12 + row * .24);
+    for (let i = -1; i < g.width / spacing + 1; i++) {
+      const x = i * spacing + Math.sin(i * 1.7 + row) * 25;
+      const w = (10 + row * 4) * (1 + .4 * Math.cos(i + row));
+      group.append(s('path', { d: `M${x} ${y + 2 * Math.sin(i)}q${w} -2 ${w * 2} 0q${-w} 2 ${-w * 2} 0Z` }));
+    }
+    glints.append(group);
+  }
+  const rider = surfer();
+  const marker = s('g', { transform: `translate(${referenceX},0)` }, rider);
+  const svg = s(
+    'svg',
+    {
+      class: 'surf-svg',
+      viewBox: `0 0 ${g.width} ${g.height}`,
+      width: g.width,
+      height: g.height,
+      'aria-hidden': 'true',
+      focusable: 'false',
+    },
+    defs,
+    s('circle', { cx: g.width * .76, cy: horizon * .35, r: Math.min(50, horizon * .2), fill: '#ffcf90' }),
+    summerCloud(g.width * .15, horizon * .31, Math.min(1.1, g.width / 780)),
+    summerCloud(g.width * .88, horizon * .49, Math.min(.9, g.width / 650)),
+    distant.layer,
+    headland.layer,
+    s('rect', { x: 0, y: horizon + 8, width: g.width, height: g.height - horizon - 8, fill: '#8ac9c5' }),
+    world,
+    glints,
+    s('g', { class: 'idle-swell' }, marker),
+  );
+
+
+  svg.style.setProperty('--sea-level', `${g.seaLevel}px`);
+  let previousBucket = -1;
+  return {
+    svg,
+    moveTo(u: number) {
+      const bucket = Math.floor(u);
+      if (previousBucket !== bucket) droplets.get(previousBucket)?.removeAttribute('transform');
+      previousBucket = bucket;
+      const spill = Math.max(0, (u - bucket - .5) * 2);
+      droplets.get(bucket)?.setAttribute('transform', `translate(${6 * spill},${22 * spill * spill})`);
+      world.setAttribute('transform', `translate(${(referenceX - u * g.bucketWidth).toFixed(2)},0)`);
+      const point = surfPoint(display, u, g);
+      const delta = .012;
+      const before = surfPoint(display, u - delta, g);
+      const after = surfPoint(display, u + delta, g);
+      const angle = Math.atan2(after.y - before.y, Math.max(1, after.x - before.x)) * 180 / Math.PI;
+      rider.setAttribute('transform', `translate(${(point.x - u * g.bucketWidth).toFixed(2)},${point.y.toFixed(2)}) rotate(${Math.max(-38, Math.min(38, angle))})`);
+      const travel = u * g.bucketWidth;
+      distant.layer.setAttribute('transform', `translate(${-(travel * .12 % distant.period)},0)`);
+      headland.layer.setAttribute('transform', `translate(${-(travel * .32 % headland.period)},0)`);
+    },
+  };
+}
+
+/** 전체 파형을 주어진 폭에 맞춘 정적 그림(시작 화면·결말·축소 보기). */
+export function createOverview(
+  r: Ready,
+  width: number,
+  height: number,
+  options: { highlightBucket?: number | null; className?: string } = {},
+): { svg: SVGSVGElement; setPosition(u: number | null): void } {
+  const n = r.buckets.length;
+  const display = r.buckets.map((b) => b.display);
+  const sea = height - 2;
+  const maxH = height - 8;
+  const children: SVGElement[] = [];
+
+  if (n * 3 <= width) {
+    // 구간이 충분히 넓으면 실제 곡선을 그린다.
+    const bw = width / n;
+    const pts = sampleSurface(display, f, 10);
+    let d = `M0,${height} L0,${sea}`;
+    for (const p of pts) d += ` L${(p.u * bw).toFixed(1)},${(sea - p.h * maxH).toFixed(1)}`;
+    d += ` L${width},${sea} L${width},${height} Z`;
+    children.push(s('path', { class: 'water', d }));
+  } else {
+    // 좁으면 열마다 최대값으로 줄여 봉우리를 지우지 않는다(PRD §5.4).
+    const cols = overviewColumns(display, Math.floor(width / 2));
+    const cw = width / cols.length;
+    let d = `M0,${height}`;
+    cols.forEach((v, c) => {
+      const y = (sea - v * maxH).toFixed(1);
+      d += ` L${(c * cw).toFixed(1)},${y} L${((c + 1) * cw).toFixed(1)},${y}`;
+    });
+    d += ` L${width},${height} Z`;
+    children.push(s('path', { class: 'water', d }));
+  }
+
+  if (options.highlightBucket != null) {
+    const b = r.buckets[options.highlightBucket]!;
+    const x = ((b.index + 0.5) / n) * width;
+    children.push(s('circle', { class: 'peak-dot', cx: x, cy: sea - b.display * maxH - 6, r: 4 }));
+  }
+  const pos = s('line', { class: 'position', x1: 0, x2: 0, y1: 0, y2: height, visibility: 'hidden' });
+  children.push(pos);
+
+  const svg = s(
+    'svg',
+    {
+      class: options.className ?? 'overview-svg',
+      viewBox: `0 0 ${width} ${height}`,
+      preserveAspectRatio: 'none',
+      'aria-hidden': 'true',
+      focusable: 'false',
+    },
+    ...children,
+  );
+  return {
+    svg,
+    setPosition(u) {
+      if (u === null) {
+        pos.setAttribute('visibility', 'hidden');
+        return;
+      }
+      const x = (u / n) * width;
+      pos.setAttribute('x1', x.toFixed(1));
+      pos.setAttribute('x2', x.toFixed(1));
+      pos.setAttribute('visibility', 'visible');
+    },
+  };
+}

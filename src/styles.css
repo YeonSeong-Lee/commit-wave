@@ -1,0 +1,769 @@
+:root {
+  /* 한낮의 옅은 바다 안개, 짙은 물, 하나의 부표 */
+  --sky: #e4ecee;
+  --sky-low: #d3e0e4;
+  --ink: #0f2a3a;
+  --muted: #45606d;
+  --water: #164a6b;
+  --water-deep: #0c3350;
+  --foam: #f7fbfb;
+  --buoy: #f2c12e;
+  --line: rgb(15 42 58 / 0.18);
+
+  --serif: 'Gowun Batang', 'AppleMyungjo', 'Nanum Myeongjo', serif;
+  --sans: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+
+  --gutter: 16px;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--sky);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--sky);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--water);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--buoy);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* ---------- 버튼 ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-block-size: 44px;
+  padding: 0.5rem 1.1rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 1rem/1.3 var(--sans);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.button:hover:not(:disabled) {
+  background: rgb(15 42 58 / 0.08);
+}
+
+.button.primary {
+  background: var(--ink);
+  color: var(--foam);
+}
+
+.button.primary:hover:not(:disabled) {
+  background: var(--water-deep);
+}
+
+.button.quiet {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+
+/* ---------- 시작 ---------- */
+.start {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 6vw, 5rem) var(--gutter) 4rem;
+  display: grid;
+  gap: 2rem;
+}
+
+
+.start-title {
+  font-size: clamp(2rem, 1.2rem + 4vw, 3.6rem);
+  letter-spacing: -0.01em;
+  max-width: 14em;
+}
+
+.lede {
+  margin-top: 1rem;
+  font-size: 1.0625rem;
+  max-width: 34em;
+}
+
+
+.start-wave {
+  border-bottom: 2px solid var(--water-deep);
+}
+
+
+.start-form {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.field-label {
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.3rem;
+}
+
+.field-row input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  min-block-size: 48px;
+  padding: 0.5rem 0.9rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  background: var(--foam);
+  color: var(--ink);
+  font: 400 1rem/1.4 var(--sans);
+}
+
+.field-row input[aria-invalid='true'] {
+  border-color: #b3261e;
+}
+
+.field-row .button {
+  flex: 0 1 auto;
+}
+
+.form-status:not(:empty) {
+  margin-top: 0.4rem;
+  padding: 0.75rem 0.9rem;
+  border-left: 3px solid var(--water);
+  background: var(--foam);
+}
+
+.start-alt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+/* ---------- 회고: 출발 ---------- */
+.intro {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem var(--gutter) 3rem;
+  display: grid;
+  gap: 1rem;
+  min-height: 92svh;
+  align-content: center;
+}
+
+.back {
+  min-block-size: 44px;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 500 0.9375rem/1 var(--sans);
+  cursor: pointer;
+}
+
+.back:hover {
+  color: var(--ink);
+}
+
+.record-kicker {
+  font-family: var(--serif);
+  color: var(--water);
+  font-size: 0.875rem;
+}
+
+.scroll-cue {
+  margin-top: 1.5rem;
+  color: var(--water);
+  font-weight: 600;
+}
+
+.topbar {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.5rem;
+}
+
+.example-badge {
+  justify-self: start;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--buoy);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.repo-title {
+  font-size: clamp(1.75rem, 1rem + 3.4vw, 3rem);
+}
+
+.repo-title .owner {
+  display: block;
+  font-size: 0.55em;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.how {
+  color: var(--muted);
+  max-width: 34em;
+}
+
+
+
+/* ---------- 기록 버튼 ---------- */
+.record {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--foam);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.record:hover {
+  border-color: var(--water);
+}
+
+.record-message {
+  font-weight: 500;
+}
+
+.record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.sha {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- 서핑 ---------- */
+.surf {
+  position: relative;
+  height: calc(var(--surf-length, 0px) + 100svh);
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: grid;
+  grid-template-rows: auto minmax(220px, 1fr) auto;
+  background: linear-gradient(to bottom, var(--sky) 0%, var(--sky-low) 100%);
+  overflow: hidden;
+}
+
+.hud {
+  padding: 0.9rem var(--gutter) 0;
+  max-width: 72rem;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.hud-period {
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+
+/* 지금 숫자 = 기록 목록 열기. 파도·“기록 없음” 상태의 높이를 같게 예약한다. */
+.hud-count {
+  --count-size: clamp(2.5rem, 1.8rem + 3vw, 4rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35rem;
+  min-block-size: calc(var(--count-size) * 1.2);
+  margin: 0 0 0 -0.4rem;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: 400 1.25rem/1.2 var(--serif);
+  text-align: start;
+  cursor: pointer;
+}
+
+.hud-count:disabled {
+  cursor: default;
+}
+
+.hud-count strong {
+  font-size: var(--count-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-count .open {
+  align-self: center;
+  margin-left: 0.3rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--foam);
+  font: 600 0.875rem/1.4 var(--sans);
+}
+
+.hud-count .open::after {
+  content: ' ›';
+}
+
+.hud-count:hover:not(:disabled) .open {
+  background: var(--water-deep);
+}
+
+.hud-count .calm {
+  align-self: center;
+  font-size: clamp(1.4rem, 1.1rem + 1.5vw, 2rem);
+}
+
+.svg-host {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.surf-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  /* 장식 그림이 조작 버튼의 입력을 가로채지 않게 한다. */
+  pointer-events: none;
+}
+
+.surf-svg .crest {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.surf-svg .year-line {
+  stroke: var(--ink);
+  stroke-dasharray: 2 5;
+  stroke-opacity: 0.45;
+}
+
+.surf-svg .year-label {
+  font: 700 18px var(--serif);
+  fill: var(--ink);
+}
+
+/* 한 줄짜리 시간 막대: ‹ 축소 보기(봉우리·연도 바로가기) › */
+.controls {
+  padding: 0.6rem var(--gutter) max(0.7rem, env(safe-area-inset-bottom));
+  background: var(--water-deep);
+  color: var(--foam);
+}
+
+.timeline {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: start;
+  gap: 0.5rem;
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.step {
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1.5px solid rgb(247 251 251 / 0.7);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--foam);
+  font: 400 1.6rem/1 var(--sans);
+  cursor: pointer;
+}
+
+.step:hover:not(:disabled) {
+  background: rgb(247 251 251 / 0.12);
+}
+
+.step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.controls :focus-visible {
+  outline-color: var(--foam);
+}
+
+.track {
+  position: relative;
+  min-width: 0;
+  padding-bottom: 22px;
+}
+
+.mini-host {
+  height: 44px;
+  cursor: pointer;
+  border-bottom: 1px solid rgb(247 251 251 / 0.35);
+}
+
+.mini-svg {
+  display: block;
+  width: 100%;
+  height: 44px;
+}
+
+.mini-svg .water {
+  fill: rgb(247 251 251 / 0.45);
+}
+
+.mini-svg .position {
+  stroke: var(--buoy);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.peak-mark {
+  position: absolute;
+  top: 0;
+  translate: -50% -30%;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.peak-mark::before {
+  content: '';
+  display: block;
+  inline-size: 12px;
+  block-size: 12px;
+  margin: auto;
+  border: 2px solid var(--water-deep);
+  border-radius: 50%;
+  background: var(--buoy);
+}
+
+.years {
+  position: absolute;
+  inset: auto 0 0 0;
+  block-size: 22px;
+}
+
+.year {
+  position: absolute;
+  bottom: 0;
+  padding: 0 0.15rem;
+  border: 0;
+  background: none;
+  color: var(--foam);
+  font: 600 0.75rem/22px var(--sans);
+  text-decoration: underline;
+  text-decoration-color: rgb(247 251 251 / 0.4);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* 마지막 해가 오른쪽 끝을 넘지 않게 한다. */
+.year:last-child:not(:first-child) {
+  translate: -100% 0;
+}
+
+/* ---------- 도착 ---------- */
+.finale {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 4rem var(--gutter) 5rem;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.finale h2 {
+  font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.6rem);
+}
+
+.finale-wave {
+  border-bottom: 2px solid var(--water-deep);
+}
+
+.overview-svg,
+.finale-svg,
+.start-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+:is(.finale-svg, .start-svg) .water {
+  fill: var(--water);
+}
+
+.finale-svg .peak-dot {
+  fill: var(--buoy);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.finale-facts {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+}
+
+.finale-facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.finale-facts dd {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+}
+
+.finale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.untimed h3 {
+  font-size: 1.125rem;
+}
+
+/* ---------- 대화상자 ---------- */
+dialog.sheet {
+  width: min(40rem, calc(100% - 2 * var(--gutter)));
+  max-height: 86svh;
+  padding: 1.25rem 1.25rem 1rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--sky);
+  color: var(--ink);
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgb(12 51 80 / 0.55);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.sheet h1 {
+  font-size: 1.35rem;
+}
+
+.records-count {
+  margin: 0.3rem 0 0.8rem;
+  color: var(--muted);
+}
+
+.search {
+  width: 100%;
+  min-block-size: 44px;
+  padding: 0.5rem 0.8rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  background: var(--foam);
+  font: 400 1rem/1.4 var(--sans);
+  color: var(--ink);
+}
+
+.filter-status:not(:empty) {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.record-list {
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dialog-close {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+.detail .message {
+  margin: 0.9rem 0;
+  padding: 0.9rem;
+  border-radius: 8px;
+  background: var(--foam);
+  font: 400 1rem/1.65 var(--sans);
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.branches {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+@media (max-width: 30rem) {
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .facts dd {
+    margin-bottom: 0.5rem;
+  }
+}
+
+.stage {
+  background: #b5dae0;
+}
+.surf-svg .year-label {
+  paint-order: stroke;
+  stroke: #e6f0e8;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.surf-svg .crest { stroke: #285565; stroke-width: 2.2; }
+.controls { background: #215979; }
+@media (prefers-reduced-motion: reduce) {
+  .surf-svg :is(.headlands, .islands) { transform: none; }
+}
+.start-wave {
+  overflow: hidden;
+  border: 1px solid #92bdbb;
+  border-radius: 16px;
+  background: #b5dae0;
+}
+.start-wave .surf-svg {
+  position: static;
+  width: 100%;
+  height: auto;
+}
+
+.start-wave { position: relative; }
+.water-toggle {
+  position: absolute;
+  inset: auto .6rem .6rem auto;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(19 63 86 / .55);
+  color: #fff;
+  font: 600 .75rem/1 var(--sans);
+  cursor: pointer;
+  opacity: .7;
+}
+.water-toggle:hover, .water-toggle:focus-visible { opacity: 1; }
+.glint-row { opacity: .55; }
+@keyframes ocean-swell {
+  0%, 100% { transform: scaleY(1); }
+  42% { transform: scaleY(.982); }
+  74% { transform: scaleY(.99); }
+}
+@keyframes reflected-light {
+  0%, 100% { transform: translate(-6px, 0); opacity: .24; }
+  46% { transform: translate(4px, 1px); opacity: .78; }
+  70% { transform: translate(7px, .5px); opacity: .46; }
+}
+@keyframes foam-fall {
+  0% { transform: translate(-1px,-2px); opacity: 0; }
+  24% { opacity: .95; }
+  72% { opacity: .72; }
+  100% { transform: translate(2px,8px); opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .idle-swell { transform-origin: 0 var(--sea-level); animation: ocean-swell 6.8s ease-in-out infinite; }
+  .glint-row { animation: reflected-light var(--period) ease-in-out var(--delay) infinite; }
+  .lip-drip { animation: foam-fall 2.7s ease-in -1s infinite; }
+  :is(.still-water, body:has(dialog:modal)) :is(.idle-swell,.glint-row,.lip-drip) { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) { .water-toggle { display: none; } }
