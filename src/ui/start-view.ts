@@ -6,6 +6,9 @@ import { createSurfLayer, geometryFor } from './wave-svg';
 export interface StartActions {
   openExample(): void;
   openFile(file: File): void;
+  collect(repo: { owner: string; name: string }): void;
+  /** 이어받을 수 있는 저장된 수집. */
+  savedJobs(): Promise<Array<{ input: { owner: string; name: string }; label: string; commitCount: number }>>;
 }
 
 /** 공개 저장소 주소를 owner/repo로 읽는다. 읽을 수 없으면 null. */
@@ -48,7 +51,7 @@ export function mountStart(root: HTMLElement, example: Ready, actions: StartActi
           return;
         }
         input.removeAttribute('aria-invalid');
-        status.textContent = `${repo.owner}/${repo.name} 수집은 아직 연결하지 않았습니다. 지금은 예시나 회고 파일로 둘러볼 수 있습니다.`;
+        actions.collect(repo);
       },
     },
     h('label', { for: 'repo', class: 'field-label' }, '공개 GitHub 저장소'),
@@ -68,6 +71,18 @@ export function mountStart(root: HTMLElement, example: Ready, actions: StartActi
   });
 
   const preview = h('div', { class: 'start-wave' });
+  const resumeList = h('div', { class: 'resume', hidden: true });
+  void actions.savedJobs().then((jobs) => {
+    if (!jobs.length || !resumeList.isConnected) return;
+    resumeList.hidden = false;
+    resumeList.replaceChildren(
+      h('p', { class: 'field-label' }, '남은 수집 이어받기'),
+      ...jobs.map((j) =>
+        // 저장 키는 입력한 이름에서 나오므로 입력한 이름으로 이어받고, 표시는 GitHub의 이름으로 한다.
+        h('button', { class: 'button', type: 'button', onclick: () => actions.collect(j.input) }, `${j.label} · ${j.commitCount.toLocaleString('ko-KR')}개 저장됨`),
+      ),
+    );
+  }, () => undefined);
   root.replaceChildren(
     h(
       'div',
@@ -80,6 +95,7 @@ export function mountStart(root: HTMLElement, example: Ready, actions: StartActi
       ),
       preview,
       form,
+      resumeList,
       h(
         'div',
         { class: 'start-alt' },
