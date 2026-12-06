@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceGame, climbFactor, newGame, NO_INPUT, stepGame, teleport, TUNING, type GameInput, type GameState, type GameWorld } from './game';
+import { voyageRank, advanceGame, breakChain, checkMissed, climbFactor, collectBucket, newGame, NO_INPUT, stepGame, teleport, TUNING, type GameInput, type GameState, type GameWorld } from './game';
 
 const world = (over: Partial<GameWorld> = {}): GameWorld => ({
   totalUnits: 5,
@@ -74,7 +74,7 @@ describe('게임 규칙', () => {
     // 병 바로 앞에서 끝까지 뛴다.
     let s = teleport(newGame(), 1.5, w);
     const up = run(s, { ...NO_INPUT, jump: true }, w, 0.6);
-    expect(up.events.filter((e) => e.kind === 'pickup')).toEqual([{ kind: 'pickup', bucket: 1, golden: true }]);
+    expect(up.events.filter((e) => e.kind === 'pickup')).toEqual([{ kind: 'pickup', bucket: 1, golden: true, combo: 1 }]);
     s = teleport(up.state, 1.5, w);
     const again = run(s, { ...NO_INPUT, jump: true }, w, 0.6);
     expect(again.events.some((e) => e.kind === 'pickup')).toBe(false);
@@ -91,7 +91,7 @@ describe('게임 규칙', () => {
     expect(Math.abs(a.state.p - b.state.p)).toBeLessThan(TUNING.speed * TUNING.dt * 1.01);
   });
 
-  it('높은 파도의 오르막은 느리고, 낮은 파도·내리막·공중은 그대로다', () => {
+  it('높은 파도의 오르막은 느리고, 낮은 파도는 조금만, 공중은 그대로다', () => {
     // 1..2 구간이 오르막(경사 h/진행 단위), 나머지는 평지.
     const ramp = (h: number) => world({ pickups: [], surfaceAt: (p) => Math.min(1, Math.max(0, p - 1)) * h });
     const climbOn = (w: GameWorld) => {
@@ -107,13 +107,92 @@ describe('게임 규칙', () => {
     // 아무리 가팔라도 멈추지 않는다.
     expect(climbFactor(1000)).toBe(TUNING.minClimb);
 
-    // 같은 비탈을 내려갈 때는 느려지지 않는다.
     const w = ramp(250);
-    const down = run({ ...teleport(newGame(), 1.8, w), v: -TUNING.speed }, { ...NO_INPUT, left: true }, w, 0.4).state.p;
-    expect(1.8 - down).toBeCloseTo(flat, 5);
 
     // 공중에서는 저항이 없다.
     const air = run({ ...teleport(newGame(), 1.2, w), v: TUNING.speed, air: 80, vAir: 600 }, { ...NO_INPUT, right: true, jump: true }, w, 0.1);
     expect(air.state.p - 1.2).toBeCloseTo(TUNING.speed * 0.1, 1);
+  });
+
+  it('내리막은 빨라지고, 그 속도는 평지에서 바로 사라지지 않는다', () => {
+    const ramp = world({ pickups: [], surfaceAt: (p) => Math.min(1, Math.max(0, p - 1)) * 250 });
+    // 오르막 1..2를 왼쪽으로 내려간다.
+    const down = run({ ...teleport(newGame(), 1.9, ramp), v: -TUNING.speed }, { ...NO_INPUT, left: true }, ramp, 0.4).state;
+    expect(-down.v).toBeGreaterThan(TUNING.speed * 1.2);
+    expect(-down.v).toBeLessThanOrEqual(TUNING.speed * TUNING.maxBoost + 1e-9);
+    // 평지(p<1)로 나와도 같은 방향으로 계속 가면 한동안 빠르다.
+    const flat = run(down, { ...NO_INPUT, left: true }, ramp, 0.1).state;
+    expect(-flat.v).toBeGreaterThan(TUNING.speed * 1.1);
+    // 키를 떼면 평소처럼 멈춘다.
+    expect(run(flat, NO_INPUT, ramp, 1).state.v).toBe(0);
+  });
+
+  it('공중 회전은 충분히 높을 때 한 번만, 낮을 때 누르면 착수 점프 예약이다', () => {
+    const w = world({ pickups: [] });
+    let s = run(newGame(), { ...NO_INPUT, jump: true }, w, 0.2).state;
+    expect(s.air).toBeGreaterThan(TUNING.flipMinAir);
+    s = run(s, NO_INPUT, w, 0.02).state;
+    const flip = run(s, { ...NO_INPUT, jump: true }, w, 0.05);
+    expect(flip.events.map((e) => e.kind)).toEqual(['flip']);
+    expect(flip.state.flips).toBe(1);
+    // 같은 공중에서 다시 눌러도 두 번째 회전은 없다.
+    const again = run(run(flip.state, NO_INPUT, w, 0.02).state, { ...NO_INPUT, jump: true }, w, 0.05);
+    expect(again.events.some((e) => e.kind === 'flip')).toBe(false);
+    // 회전으로 더 높이 뜬다.
+    const plain = run(newGame(), { ...NO_INPUT, jump: true }, w, 1.2).state.bestAir;
+    const withFlip = run(flip.state, { ...NO_INPUT, jump: true }, w, 1.2);
+    expect(withFlip.state.bestAir).toBeGreaterThan(plain + TUNING.flipApex * 0.5);
+    // 착수하면 다시 회전할 수 있다.
+    expect(withFlip.state.flipped).toBe(false);
+    expect(withFlip.events.some((e) => e.kind === 'land')).toBe(true);
+  });
+
+  it('연속 줍기: 다음 파도의 병을 이어 건지면 늘고, 지나치거나 건너뛰면 끊긴다', () => {
+    const pickups = [0, 1, 2, 3].map((b) => ({ bucket: b, progress: b + 0.5, height: 100 + TUNING.pickupLift, golden: false }));
+    const w = world({ pickups, totalUnits: 5 });
+    const grab = (s: GameState, k: number) => {
+      const at = run(teleport(s, k + 0.5, w), NO_INPUT, w, 0.02).state;
+      return run(at, { ...NO_INPUT, jump: true }, w, 0.6);
+    };
+    let r = grab(newGame(), 0);
+    expect(r.events.find((e) => e.kind === 'pickup')).toMatchObject({ combo: 1 });
+    r = grab(r.state, 1);
+    expect(r.events.find((e) => e.kind === 'pickup')).toMatchObject({ combo: 2 });
+    expect(r.state.bestCombo).toBe(2);
+    // 2번을 건너뛰고 3번: 1부터 다시.
+    r = grab(r.state, 3);
+    expect(r.events.find((e) => e.kind === 'pickup')).toMatchObject({ combo: 1 });
+    expect(r.state.bestCombo).toBe(2);
+
+    // 다음 병을 건지지 않고 지나치면 바로 0.
+    let s = grab(newGame(), 0).state;
+    s = run(teleport(s, 1.2, w), { ...NO_INPUT, right: true }, w, 0.5).state;
+    expect(s.combo).toBe(0);
+    // 직접 이동도 끊는다.
+    expect(breakChain(grab(newGame(), 0).state).combo).toBe(0);
+  });
+
+  it('움직임 줄이기의 줍기도 같은 연속 규칙이다', () => {
+    const pickups = [0, 1, 2].map((b) => ({ bucket: b, progress: b + 0.5, height: 200, golden: false }));
+    const w = world({ pickups });
+    let s = collectBucket(newGame(), 0, pickups).state;
+    const second = collectBucket(teleport(s, 1.5, w), 1, pickups);
+    expect(second.combo).toBe(2);
+    // 2번을 줍지 않고 한 칸 더 가면 끊긴다.
+    s = checkMissed(teleport(second.state, 3.5, w), w);
+    expect(s.combo).toBe(0);
+    expect(s.bestCombo).toBe(2);
+  });
+
+  it('도착 칭호는 건진 비율·황금 병·연속·회전으로 정하고, 커밋 수는 보지 않는다', () => {
+    const base = { total: 16, golden: false, seconds: 30, bestCombo: 0, flips: 0 };
+    expect(voyageRank({ ...base, collected: 16, bestCombo: 16 })).toBe('한 번도 놓치지 않은 파도지기');
+    expect(voyageRank({ ...base, collected: 16, bestCombo: 9 })).toBe('모든 기록을 건진 파도지기');
+    expect(voyageRank({ ...base, collected: 12, golden: true, bestCombo: 6 })).toBe('큰 파도를 타고 흐른 서퍼');
+    expect(voyageRank({ ...base, collected: 9, golden: true, bestCombo: 2 })).toBe('큰 파도를 넘은 서퍼');
+    expect(voyageRank({ ...base, collected: 6, bestCombo: 6, flips: 12 })).toBe('공중을 즐긴 흐름을 탄 서퍼');
+    expect(voyageRank({ ...base, collected: 2 })).toBe('가벼운 산책 서퍼');
+    // 아주 큰 저장소: 연속 8개면 흐름을 탄 것으로 본다.
+    expect(voyageRank({ ...base, total: 400, collected: 30, bestCombo: 8 })).toBe('흐름을 탄 서퍼');
   });
 });

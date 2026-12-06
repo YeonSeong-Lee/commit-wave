@@ -69,12 +69,16 @@ function crestPath(display: number[], g: WaveGeometry, samplesPerBucket: number)
 
 export interface SurfLayer {
   svg: SVGSVGElement;
-  /** 축 좌표 u를 기준선 x에 놓는다. air는 수면에서 뛰어오른 높이(px). */
-  moveTo(u: number, air?: number): void;
+  /** 축 좌표 u를 기준선 x에 놓는다. air는 수면에서 뛰어오른 높이(px), spin은 공중 회전 진행(0–1). */
+  moveTo(u: number, air?: number, spin?: number): void;
+  /** 경사를 재는 매끈한 수면 높이(말린 입술 제외, 해수면 기준 px). */
+  terrainAt(u: number): number;
+  /** 서퍼 발밑에 물보라를 튀긴다. strength는 0–1. */
+  splash(strength: number): void;
   /** 축 좌표 u에서 서퍼 발이 닿는 수면 높이(해수면 기준 px). */
   heightAt(u: number): number;
-  /** 주운 병을 표시한다. */
-  setCollected(bucket: number): void;
+  /** 주운 병을 표시한다. burst면 빛이 퍼지는 효과를 함께 낸다(golden은 더 크게). */
+  setCollected(bucket: number, burst?: 'plain' | 'golden'): void;
   /** 지금 화면에서 해수면의 y(px). 카메라가 내려가면 같이 내려간다. */
   waterline(): number;
 }
@@ -192,7 +196,9 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number, e
   svg.style.setProperty('--sea-level', `${g.seaLevel}px`);
   let previousBucket = -1;
   let camera = 0;
-  const headroom = Math.max(48, g.height * .1);
+  let riderFeetY = g.seaLevel;
+  // 머리 위 여백: 위쪽 알림(약 42px)과 회전하는 서퍼가 겹치지 않을 만큼.
+  const headroom = Math.max(72, g.height * .1);
   return {
     svg,
     heightAt(u: number) {
@@ -201,10 +207,35 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number, e
     waterline() {
       return g.seaLevel + camera;
     },
-    setCollected(bucket: number) {
-      bottles.get(bucket)?.classList.add('got');
+    terrainAt(u: number) {
+      return surfaceHeight(display, u, f) * g.maxHeight;
     },
-    moveTo(u: number, air = 0) {
+    splash(strength: number) {
+      const k = Math.max(.3, Math.min(1, strength));
+      const spray = s('g', { class: 'splash', transform: `translate(0,${riderFeetY.toFixed(1)}) scale(${k.toFixed(2)})` },
+        s('path', { d: 'M-30 0q-6-14-18-18M-18 0q-2-16-8-24M18 0q4-15 14-22M30 0q8-10 20-12' }),
+        s('ellipse', { cx: 0, cy: 2, rx: 34, ry: 5 }),
+      );
+      marker.append(spray);
+      window.setTimeout(() => spray.remove(), 600);
+    },
+    setCollected(bucket: number, burst?: 'plain' | 'golden') {
+      const art = bottles.get(bucket);
+      if (!art || art.classList.contains('got')) return;
+      art.classList.add('got');
+      if (burst) {
+        const ring = s('g', { class: `burst ${burst}` },
+          s('circle', { r: 16 }),
+          ...Array.from({ length: 8 }, (_, i) => {
+            const a = (i / 8) * Math.PI * 2;
+            return s('line', { x1: Math.cos(a) * 20, y1: Math.sin(a) * 20, x2: Math.cos(a) * 30, y2: Math.sin(a) * 30 });
+          }),
+        );
+        art.parentNode?.append(ring);
+        window.setTimeout(() => ring.remove(), 700);
+      }
+    },
+    moveTo(u: number, air = 0, spin = 0) {
       const bucket = Math.floor(u);
       if (previousBucket !== bucket) droplets.get(previousBucket)?.removeAttribute('transform');
       previousBucket = bucket;
@@ -222,7 +253,10 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number, e
       const riderY = point.y - air;
       // 말린 입술을 따라 뒤로 밀리는 가로 어긋남도 공중에서는 풀어 기준선 위에 둔다.
       const riderX = (point.x - u * g.bucketWidth) * grounded;
-      rider.setAttribute('transform', `translate(${riderX.toFixed(2)},${riderY.toFixed(2)}) rotate(${tilt.toFixed(2)})`);
+      // 공중 회전은 몸 가운데(발에서 약 25px 위)를 축으로 뒤로 한 바퀴 돈다.
+      const turn = spin > 0 ? -360 * (1 - (1 - spin) ** 2) : 0;
+      rider.setAttribute('transform', `translate(${riderX.toFixed(2)},${riderY.toFixed(2)}) rotate(${tilt.toFixed(2)}) rotate(${turn.toFixed(1)},0,-25)`);
+      riderFeetY = point.y;
       // 서퍼 머리(약 50px)가 위 여백 안에 들어오도록 장면을 내린다. 아래로 너무 내리지는 않는다.
       // 가까운 병도 화면 안에 들인다: 다가갈수록(구간 중앙에서 0.9 이내) 병 꼭대기까지 보이게 서서히 내린다.
       let top = riderY - 56;
@@ -232,8 +266,8 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number, e
         const w = Math.max(0, 1 - Math.abs(u - (b + .5)) / .9);
         top = Math.min(top, top + (Math.min(top, g.seaLevel - height - 24) - top) * w);
       }
-      // 낮은 가로 화면에서는 큰 파도 위 최고 점프까지 따라 올라가야 서퍼가 잘리지 않는다.
-      const want = Math.min(g.height * .75, Math.max(0, headroom - top));
+      // 낮은 화면에서는 큰 파도 위 회전 점프까지 끝까지 따라 올라간다(그동안 파도는 화면 아래로 내려간다).
+      const want = Math.max(0, headroom - top);
       // 서퍼 위치가 연속이라 카메라도 연속이다. 따로 따라가기 지연을 두지 않는다(멈추면 화면도 멈춘다).
       if (Math.abs(want - camera) > .25) {
         camera = want;

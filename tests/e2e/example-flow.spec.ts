@@ -286,6 +286,54 @@ test('끝까지 가면 등대에 도착하고 결말로 이어진다', async ({ 
   await expect(goal).toBeHidden();
 });
 
+test('연속으로 건지면 연속 표가 늘고, 다시 타면 병이 돌아오고 최고 기록이 남는다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#example');
+  await depart(page);
+  const chip = page.locator('.hud-combo');
+  const goal = page.getByRole('region', { name: '등대에 도착했습니다' });
+  await page.keyboard.press('Space');
+  await expect(chip).toBeHidden(); // 하나는 연속이 아니다.
+  // 한 칸씩 가며 모든 병을 건진다(빈 묶음에서는 점프해도 병이 없다).
+  for (let i = 0; i < 60 && !(await goal.isVisible()); i++) {
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    if (i === 1) await expect(chip).toHaveText(/연속 [2-9]/);
+  }
+  await expect(goal).toContainText('16 / 16');
+  await expect(goal).toContainText('최고 연속16개');
+  await expect(page.locator('.goal-record')).toBeHidden(); // 첫 항해에는 비교할 기록이 없다.
+
+  await goal.getByRole('button', { name: '다시 타기' }).click();
+  await expect(page.locator('.surf-svg .pickup.got')).toHaveCount(0);
+  await expect(chip).toBeHidden();
+  await page.locator('.svg-host').focus();
+  for (let i = 0; i < 60 && !(await goal.isVisible()); i++) await page.keyboard.press('ArrowRight');
+  await expect(goal).toContainText('0 / 16');
+  await expect(page.locator('.goal-record')).toHaveText('최고 기록 16개 · 연속 16');
+});
+
+test('이전보다 많이 건지면 신기록을 알린다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#example');
+  await depart(page);
+  const goal = page.getByRole('region', { name: '등대에 도착했습니다' });
+  for (let i = 0; i < 60 && !(await goal.isVisible()); i++) await page.keyboard.press('ArrowRight');
+  await expect(goal).toContainText('0 / 16');
+  await goal.getByRole('button', { name: '다시 타기' }).click();
+  await page.locator('.svg-host').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  for (let i = 0; i < 60 && !(await goal.isVisible()); i++) await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.goal-record')).toHaveText('신기록!');
+  await expect(page.locator('.goal-record')).toHaveClass(/new/);
+  // 키보드로 도착하면 포커스는 버튼이 아니라 패널 제목이다(점프 연타가 결말로 넘기지 않게).
+  await expect(page.getByRole('heading', { name: '등대에 도착했습니다' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(goal).toBeVisible();
+});
+
 test('터치 버튼으로 달리고 뛴다', async ({ page, isMobile }) => {
   test.skip(!isMobile, '터치 버튼은 모바일에서 본다');
   await page.goto('/#example');
@@ -309,6 +357,19 @@ test('터치 버튼으로 달리고 뛴다', async ({ page, isMobile }) => {
   // 누른 동안 달렸고, 착수했다.
   expect(await page.locator('.hud-period').innerText()).not.toBe(start);
   await expect(page.locator('.svg-host')).not.toHaveAttribute('data-airborne', '');
+});
+
+test('터치 이동 버튼을 두 번 누른 채 있으면 빠르게 달린다', async ({ page, isMobile }) => {
+  test.skip(!isMobile, '터치 버튼은 모바일에서 본다');
+  await page.goto('/#example');
+  await depart(page);
+  const right = page.locator('.pad-key').nth(1);
+  await right.dispatchEvent('pointerdown', { pointerId: 7 });
+  await right.dispatchEvent('pointerup', { pointerId: 7 });
+  await right.dispatchEvent('pointerdown', { pointerId: 9 });
+  await expect(page.locator('.svg-host')).toHaveAttribute('data-fast', '');
+  await right.dispatchEvent('pointerup', { pointerId: 9 });
+  await expect(page.locator('.svg-host')).not.toHaveAttribute('data-fast', '');
 });
 
 test('마우스로 이동 버튼을 누른 뒤에도 Space는 점프다', async ({ page, isMobile }) => {

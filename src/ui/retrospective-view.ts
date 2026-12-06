@@ -21,6 +21,36 @@ const durationText = (seconds: number) => {
   return m ? `${m}분 ${sec}초` : `${sec}초`;
 };
 
+/** 이 브라우저에 남기는 회고별 최고 기록. 회고 파일·공유 링크에는 넣지 않는다. */
+interface VoyageBest {
+  bottles: number;
+  combo: number;
+}
+
+function bestKey(r: Ready): string {
+  const s = r.snapshot;
+  return `surf-best:v1:${s.repo.owner}/${s.repo.name}:${s.observedUntil}:${r.total}`;
+}
+
+function loadBest(r: Ready): VoyageBest | null {
+  try {
+    const raw = localStorage.getItem(bestKey(r));
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<VoyageBest>;
+    return typeof v.bottles === 'number' && typeof v.combo === 'number' ? { bottles: v.bottles, combo: v.combo } : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveBest(r: Ready, best: VoyageBest) {
+  try {
+    localStorage.setItem(bestKey(r), JSON.stringify(best));
+  } catch {
+    // 저장할 수 없는 브라우저(사생활 보호 창 등)에서는 기록 없이 계속한다.
+  }
+}
+
 export interface ViewHandle {
   dispose(): void;
 }
@@ -107,7 +137,9 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
   // 지금 숫자가 곧 기록 목록을 여는 버튼이다.
   const hudCount = h('button', { class: 'hud-count', type: 'button' });
   const scoreText = h('span', {});
-  const hudScore = h('p', { class: 'hud-score' }, s('svg', { viewBox: '-20 -20 40 40', width: 26, height: 26, 'aria-hidden': 'true' }, messageBottle(false)), scoreText);
+  // 연속 줍기: 병 표 옆의 작은 표. 커밋 수와 헷갈리지 않게 “연속”이라는 말을 붙인다. 읽어 주지는 않는다(병마다 알림이 이미 있다).
+  const comboChip = h('span', { class: 'hud-combo', 'aria-hidden': 'true', hidden: true });
+  const hudScore = h('p', { class: 'hud-score' }, s('svg', { viewBox: '-20 -20 40 40', width: 26, height: 26, 'aria-hidden': 'true' }, messageBottle(false)), scoreText, comboChip);
   const prevButton = h('button', { class: 'step', type: 'button', 'aria-label': '이전 파도' }, '‹');
   const nextButton = h('button', { class: 'step', type: 'button', 'aria-label': '다음 파도' }, '›');
   const highestButton = highest
@@ -131,25 +163,26 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
     tabindex: '0',
     role: 'group',
     'aria-roledescription': '게임',
-    'aria-label': '파도 타기. 왼쪽·오른쪽 화살표로 이동, 스페이스로 점프, Shift를 함께 누르면 빠르게.',
+    'aria-label': '파도 타기. 왼쪽·오른쪽 화살표로 이동, 스페이스로 점프(공중에서 한 번 더 누르면 회전), Shift를 함께 누르면 빠르게.',
   });
   const ambient = waterMotion(svgHost);
   const toast = h('p', { class: 'toast', role: 'status', 'aria-live': 'polite' });
   const banner = h('p', { class: 'banner', 'aria-hidden': 'true' });
   const hint = h('p', { class: 'keys-hint', 'aria-hidden': 'true' },
-    h('kbd', {}, '←'), h('kbd', {}, '→'), ' 이동 · ', h('kbd', {}, 'Space'), ' 점프 · ', h('kbd', {}, 'Shift'), ' 빠르게');
+    h('kbd', {}, '←'), h('kbd', {}, '→'), ' 이동 · ', h('kbd', {}, 'Space'), ' 점프(공중에서 한 번 더: 회전) · ', h('kbd', {}, 'Shift'), ' 빠르게');
   const padLeft = h('button', { class: 'pad-key', type: 'button', tabindex: '-1' }, '◀');
   const padRight = h('button', { class: 'pad-key', type: 'button', tabindex: '-1' }, '▶');
   const padJump = h('button', { class: 'pad-key jump', type: 'button', tabindex: '-1' }, '점프');
   // 터치 버튼은 화면 위 손가락용이다. 키보드·보조기기는 화살표와 아래 이동 버튼을 쓴다.
   const pad = h('div', { class: 'pad', 'aria-hidden': 'true' }, h('div', { class: 'pad-move' }, padLeft, padRight), padJump);
-  const goalTitle = h('h2', { id: 'goal-title' }, '등대에 도착했습니다');
+  const goalTitle = h('h2', { id: 'goal-title', tabindex: '-1' }, '등대에 도착했습니다');
   const goalRank = h('p', { class: 'goal-rank' });
+  const goalRecord = h('p', { class: 'goal-record', hidden: true });
   const goalFacts = h('dl', { class: 'goal-facts' });
   const goalFinale = h('button', { class: 'button primary', type: 'button' }, '지나온 파도 보기 ↓');
   const goalAgain = h('button', { class: 'button', type: 'button' }, '다시 타기');
   const goal = h('section', { class: 'goal', 'aria-labelledby': 'goal-title', hidden: true },
-    goalTitle, goalRank, goalFacts, h('div', { class: 'goal-actions' }, goalFinale, goalAgain));
+    goalTitle, goalRank, goalRecord, goalFacts, h('div', { class: 'goal-actions' }, goalFinale, goalAgain));
   const overlay = h('div', { class: 'overlay' }, banner, toast, hint, pad, goal);
   const miniHost = h('div', { class: 'mini-host', 'aria-hidden': 'true' });
   const track = h('div', { class: 'track' }, miniHost, highestButton, r.years.length > 1 ? yearNav : null);
@@ -208,6 +241,9 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
   let world: GameWorld | null = null;
   let current: TraverseState | null = null;
   let shownCollected = -1;
+  let shownCombo = -1;
+  /** 이번 항해를 시작할 때의 최고 기록(신기록 판정 기준). */
+  let bestBefore = loadBest(r);
   let toastTimer = 0;
   let bannerTimer = 0;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -252,8 +288,17 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
   }
 
   function handleEvent(e: GameEvent, state: GameState) {
-    if (e.kind === 'pickup') {
-      layer?.setCollected(e.bucket);
+    if (e.kind === 'land') {
+      // 높이서 떨어질수록 물보라가 크다. 작은 착수는 조용히.
+      if (e.speed > 300 && !motion.matches) layer?.splash(e.speed / 1100);
+    } else if (e.kind === 'pickup') {
+      layer?.setCollected(e.bucket, motion.matches ? undefined : e.golden ? 'golden' : 'plain');
+      if (e.golden && !motion.matches && layer) {
+        const svg = layer.svg;
+        svg.classList.remove('shake');
+        void svg.getBoundingClientRect();
+        svg.classList.add('shake');
+      }
       const b = r.buckets[e.bucket]!;
       const lead = firstLine(b.records[0]!.commit.message);
       showToast(`${e.golden ? '황금 병! ' : ''}${bucketPeriod(b, unit)} · ${nf.format(b.count)}개의 커밋 — “${lead}”`);
@@ -268,11 +313,24 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
   function fillGoal(state: GameState) {
     const got = state.collected.size;
     const golden = r.highestBucket != null && state.collected.has(r.highestBucket);
-    goalRank.textContent = voyageRank({ collected: got, total: waveBuckets.length, golden, seconds: state.elapsed });
+    goalRank.textContent = voyageRank({ collected: got, total: waveBuckets.length, golden, seconds: state.elapsed, bestCombo: state.bestCombo, flips: state.flips });
+    // 신기록: 더 많이 건졌거나, 같은 수를 더 길게 이어 건졌을 때. 시간은 멈춰 서 있으면 늘지 않아 기준에 넣지 않는다.
+    const now = { bottles: got, combo: state.bestCombo };
+    const better = !bestBefore || now.bottles > bestBefore.bottles || (now.bottles === bestBefore.bottles && now.combo > bestBefore.combo);
+    goalRecord.hidden = !bestBefore;
+    if (bestBefore) {
+      goalRecord.classList.toggle('new', better);
+      const was = `${nf.format(bestBefore.bottles)}개 · 연속 ${nf.format(bestBefore.combo)}`;
+      goalRecord.textContent = better ? (bestBefore.bottles > 0 ? `신기록! 이전 최고 ${was}` : '신기록!') : `최고 기록 ${was}`;
+    }
+    const stored = loadBest(r);
+    if (!stored || now.bottles > stored.bottles || (now.bottles === stored.bottles && now.combo > stored.combo)) saveBest(r, now);
     goalFacts.replaceChildren(
       h('div', {}, h('dt', {}, '건진 기록 병'), h('dd', {}, `${nf.format(got)} / ${nf.format(waveBuckets.length)}`)),
       h('div', {}, h('dt', {}, '황금 병'), h('dd', {}, golden ? '건짐' : '놓침')),
+      h('div', {}, h('dt', {}, '최고 연속'), h('dd', {}, `${nf.format(state.bestCombo)}개`)),
     );
+    if (!motion.matches && state.flips > 0) goalFacts.append(h('div', {}, h('dt', {}, '공중 회전'), h('dd', {}, `${nf.format(state.flips)}번`)));
     // 움직임 줄이기에서는 한 칸씩 옮기므로 시간이 의미 없다.
     if (!motion.matches) goalFacts.append(h('div', {}, h('dt', {}, '탄 시간'), h('dd', {}, durationText(state.elapsed))));
   }
@@ -280,14 +338,28 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
   function showGoal(state: GameState) {
     fillGoal(state);
     goal.hidden = false;
-    // 키보드로 달려 왔다면 다음 행동(결말 보기)으로 바로 이어진다.
-    if (stage.contains(document.activeElement)) goalFinale.focus({ preventScroll: true });
+    // 키보드로 달려 왔다면 패널 제목으로 포커스를 옮겨 읽게 한다. 버튼에 바로 두면
+    // 점프를 연타하던 Space가 “지나온 파도 보기”를 눌러 패널을 보기도 전에 넘어간다. 버튼은 Tab으로.
+    if (stage.contains(document.activeElement)) goalTitle.focus({ preventScroll: true });
   }
 
   function render(state: GameState) {
     if (!surf || !layer) return;
     const t = traversal.stateAt(state.p);
-    layer.moveTo(t.u, state.air);
+    layer.moveTo(t.u, state.air, state.flipT >= 0 ? state.flipT / TUNING.flipDuration : 0);
+    if (state.combo !== shownCombo) {
+      const grew = state.combo > shownCombo && state.combo >= 2;
+      shownCombo = state.combo;
+      comboChip.hidden = state.combo < 2;
+      comboChip.textContent = `연속 ${nf.format(state.combo)}`;
+      if (grew) {
+        comboChip.classList.remove('bump');
+        void comboChip.offsetWidth;
+        comboChip.classList.add('bump');
+      }
+    }
+    // 내리막에서 얻은 속도로 달리는 중: 물살 꼬리를 길게.
+    svgHost.toggleAttribute('data-fast', Math.abs(state.v) > TUNING.speed * 1.1);
     mini?.setPosition(t.u);
     if (state.collected.size !== shownCollected) {
       shownCollected = state.collected.size;
@@ -345,6 +417,9 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
   function playAgain() {
     goal.hidden = true;
     game.reset();
+    bestBefore = loadBest(r);
+    // 건진 병을 다시 띄운다.
+    layout();
     surf?.scrollIntoView({ block: 'start', behavior: 'instant' });
     svgHost.focus({ preventScroll: true });
   }
@@ -369,6 +444,7 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
       totalUnits: traversal.totalUnits,
       pickups,
       surfaceAt: (p) => l.heightAt(traversal.stateAt(p).u),
+      terrainAt: (p) => l.terrainAt(traversal.stateAt(p).u),
       riderHeight: RIDER_HEIGHT,
       waveScale: g.maxHeight,
       pickupReach: PICKUP_REACH_PX / g.bucketWidth,
@@ -378,6 +454,7 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
     miniHost.replaceChildren(mini.svg);
     current = null;
     shownCollected = -1;
+    shownCombo = -1;
     render(game.state);
     const fw = Math.max(200, finaleWave.clientWidth);
     finaleWave.replaceChildren(createOverview(r, fw, Math.round(Math.min(160, fw * 0.3)), { highlightBucket: r.highestBucket, className: 'finale-svg' }).svg);

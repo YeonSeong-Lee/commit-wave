@@ -423,6 +423,26 @@ a {
   30% { transform: scale(1.18); background: #fff1b0; }
 }
 
+/* 연속 줍기 표: 병 표 안의 작은 알약. */
+.hud-combo {
+  margin-left: 0.2rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #ffe08a;
+  font: 700 0.8125rem/1.2 var(--sans);
+  white-space: nowrap;
+}
+
+.hud-combo.bump {
+  animation: combo-pop 0.4s ease-out;
+}
+
+@keyframes combo-pop {
+  0% { transform: scale(0.6); }
+  50% { transform: scale(1.25); }
+}
+
 .hud-period {
   font-size: 0.9375rem;
   color: var(--ink);
@@ -665,6 +685,18 @@ a {
   text-align: center;
 }
 
+/* 도착하면 읽기 위치로 제목에 포커스를 옮긴다(스크립트 포커스라 테두리는 그리지 않는다). */
+.goal h2:focus,
+.goal h2:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* 도착 패널이 떠 있는 동안 병 알림은 숨긴다(패널과 겹치지 않게). */
+.overlay:has(.goal:not([hidden])) .toast {
+  visibility: hidden;
+}
+
 .goal h2 {
   margin: 0;
   font: 700 1.5rem/1.3 var(--serif);
@@ -673,6 +705,21 @@ a {
 .goal-rank {
   margin: 0.2rem 0 0.6rem;
   color: var(--muted);
+}
+
+.goal-record {
+  margin: -0.3rem 0 0.7rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.goal-record.new {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #fff1b0;
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .goal-facts {
@@ -722,6 +769,75 @@ a {
   .surf-svg .lighthouse .beam {
     animation: beam 3s ease-in-out infinite;
   }
+}
+
+/* 병을 건질 때 퍼지는 빛, 착수 물보라, 황금 병의 흔들림. 움직임 줄이기에서는 만들지 않는다. */
+.surf-svg .burst circle,
+.surf-svg .burst line {
+  fill: none;
+  stroke: #fffbe6;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.surf-svg .burst.golden circle,
+.surf-svg .burst.golden line {
+  stroke: #ffd65a;
+  stroke-width: 4;
+}
+
+.surf-svg .burst {
+  animation: burst 0.6s ease-out forwards;
+}
+
+.surf-svg .burst.golden {
+  animation-duration: 0.7s;
+}
+
+@keyframes burst {
+  0% { opacity: 1; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+
+.surf-svg .splash path {
+  fill: none;
+  stroke: #f4fffb;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.surf-svg .splash ellipse {
+  fill: rgb(244 255 251 / 0.7);
+}
+
+.surf-svg .splash {
+  animation: splash 0.55s ease-out forwards;
+}
+
+@keyframes splash {
+  0% { opacity: 1; }
+  100% { opacity: 0; translate: 0 -10px; }
+}
+
+.surf-svg.shake {
+  animation: shake 0.35s ease-out;
+}
+
+@keyframes shake {
+  20% { translate: -6px 3px; }
+  40% { translate: 5px -3px; }
+  60% { translate: -3px 2px; }
+  80% { translate: 2px -1px; }
+}
+
+/* 내리막에서 얻은 속도로 달리는 중: 물살 꼬리가 길어진다. */
+.surf-svg .surfer .wake {
+  transform-origin: -21px 0;
+  transition: transform 0.2s;
+}
+
+.svg-host[data-fast] .surf-svg .surfer .wake {
+  transform: scaleX(1.9) scaleY(1.2);
 }
 
 @keyframes bottle-bob {
@@ -1166,5 +1282,38 @@ dialog.sheet h1 {
   .mini-host,
   .mini-svg {
     height: 30px;
+  }
+}
+
+/* 작은 무대: 도착 패널을 위로 붙이고 촘촘하게. 그래도 넘치면 패널 안에서 스크롤한다. */
+@media (max-height: 40rem), (max-width: 30rem) {
+  .goal {
+    inset: 0.5rem var(--gutter) auto;
+    max-height: calc(100% - 1rem);
+    overflow-y: auto;
+    padding: 0.7rem 0.9rem;
+  }
+
+  .goal h2 {
+    font-size: 1.2rem;
+  }
+
+  .goal-rank {
+    margin: 0 0 0.3rem;
+    font-size: 0.875rem;
+  }
+
+  .goal-record {
+    margin: 0 0 0.4rem;
+    font-size: 0.8125rem;
+  }
+
+  .goal-facts {
+    gap: 0.2rem 0.8rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .goal-facts dt {
+    font-size: 0.75rem;
   }
 }

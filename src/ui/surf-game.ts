@@ -2,7 +2,7 @@
  * 파도 타기 조작: 키보드·터치 입력을 모으고, 움직이는 동안에만 프레임을 돌린다.
  * 규칙은 domain/game.ts에 있고, 여기는 입력과 시간만 다룬다.
  */
-import { advanceGame, collectBucket, markFinished, newGame, NO_INPUT, teleport, type GameEvent, type GameInput, type GameState, type GameWorld } from '../domain/game';
+import { advanceGame, breakChain, checkMissed, collectBucket, markFinished, newGame, NO_INPUT, teleport, type GameEvent, type GameInput, type GameState, type GameWorld } from '../domain/game';
 import type { Traversal } from '../domain/traverse';
 
 export interface GameHost {
@@ -34,6 +34,9 @@ const KEYS: Record<string, keyof GameInput> = {
   KeyW: 'jump',
   KeyX: 'jump',
 };
+
+/** 터치 이동 버튼 두 번 누르기 간격(ms). */
+const DOUBLE_TAP_MS = 300;
 
 const dialogOpen = () => document.querySelector('dialog[open]') !== null;
 
@@ -95,14 +98,15 @@ export function createGameController(host: GameHost): GameController {
     const total = host.traversal.totalUnits;
     const k = Math.min(total - 1, Math.floor(state.p));
     const events: GameEvent[] = [];
-    if (key === 'right') state = teleport(state, k + 1 < total ? k + 1.5 : total, world);
+    if (key === 'right') state = checkMissed(teleport(state, k + 1 < total ? k + 1.5 : total, world), world);
     else if (key === 'left') state = teleport(state, state.p > k + 0.5 + 1e-6 ? k + 0.5 : Math.max(0.5, k - 0.5), world);
     else if (key === 'jump') {
       const seg = host.traversal.stateAt(state.p).segment;
       const pickup = world.pickups.find((p) => p.bucket === seg.fromBucket);
       if (seg.kind === 'wave' && pickup && !state.collected.has(pickup.bucket)) {
-        state = collectBucket(state, pickup.bucket);
-        events.push({ kind: 'pickup', bucket: pickup.bucket, golden: pickup.golden });
+        const got = collectBucket(state, pickup.bucket, world.pickups);
+        state = got.state;
+        events.push({ kind: 'pickup', bucket: pickup.bucket, golden: pickup.golden, combo: got.combo });
       }
     }
     const done = markFinished(state, world);
@@ -151,7 +155,7 @@ export function createGameController(host: GameHost): GameController {
     jumpTo(progress) {
       const world = host.world();
       if (!world) return;
-      state = teleport(state, progress, world);
+      state = breakChain(teleport(state, progress, world));
       const done = markFinished(state, world);
       state = done.state;
       emit(done.finishedNow ? [{ kind: 'finish' }] : []);
@@ -162,12 +166,19 @@ export function createGameController(host: GameHost): GameController {
       emit([]);
     },
     bindHold(button, key) {
+      // 이동 버튼을 빠르게 두 번 누르고 있으면 빠르게 달린다(키보드의 Shift).
+      let lastDown = -Infinity;
+      let dashing = false;
       const down = (e: PointerEvent) => {
         e.preventDefault();
         if (host.reducedMotion()) {
           discrete(key);
           return;
         }
+        const now = performance.now();
+        dashing = (key === 'left' || key === 'right') && now - lastDown < DOUBLE_TAP_MS;
+        lastDown = now;
+        if (dashing) input.dash = true;
         try {
           button.setPointerCapture(e.pointerId);
         } catch {
@@ -180,6 +191,8 @@ export function createGameController(host: GameHost): GameController {
       const up = () => {
         button.classList.remove('held');
         input[key] = false;
+        if (dashing) input.dash = false;
+        dashing = false;
       };
       button.addEventListener('pointerdown', down);
       button.addEventListener('pointerup', up);

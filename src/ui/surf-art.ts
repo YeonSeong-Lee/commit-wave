@@ -3,7 +3,7 @@ import { s } from './dom';
 /** Side elevation, with the board's contact point at (0, 0). */
 export function surfer() {
   return s('g', { class: 'surfer' },
-    s('path', { fill: '#e5ffed', d: 'M-21 0q-17 2-28-10 4 9 13 12-11 0-19-4 7 9 34 5Z' }),
+    s('path', { class: 'wake', fill: '#e5ffed', d: 'M-21 0q-17 2-28-10 4 9 13 12-11 0-19-4 7 9 34 5Z' }),
     s('path', { fill: '#fdac50', stroke: '#23394a', 'stroke-width': 1.5,
       d: 'M-26-3Q-13-2 2-3q17 0 30-5-4 8-22 10-22 3-36-5Z' }),
     s('path', { fill: 'none', stroke: '#23394a', 'stroke-width': 5.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
