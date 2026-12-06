@@ -2,13 +2,24 @@ import { waterMotion } from './water-motion';
 import { formatInstantKo } from '../domain/seoul-time';
 import { createTraversal, type TraverseState } from '../domain/traverse';
 import { openBucketRecords, openRecordDetail, untimedList } from './dialogs';
-import { h } from './dom';
+import { h, s } from './dom';
 import { bucketPeriod, calmLength, firstLine, nf, rangeText, unitWord, type Ready } from './format';
 import { createOverview, createSurfLayer, geometryFor } from './wave-svg';
 import { encodeShareHash, MAX_LINK_LENGTH, shareSpecOf } from '../domain/share-link';
+import { TUNING, voyageRank, type GameEvent, type GameState, type GameWorld, type Pickup } from '../domain/game';
+import { createGameController } from './surf-game';
+import { messageBottle } from './surf-art';
 
-/** 스크롤 1단위의 길이(뷰포트 높이 비율). 시안 값(PRD §12 남은 결정). */
-const UNIT_VIEWPORT_RATIO = 0.5;
+/** 서퍼 몸 높이(px). surf-art의 서퍼 그림 크기. */
+const RIDER_HEIGHT = 48;
+/** 병의 가로 판정 반경(px). */
+const PICKUP_REACH_PX = 40;
+
+const durationText = (seconds: number) => {
+  const m = Math.floor(seconds / 60);
+  const sec = Math.round(seconds % 60);
+  return m ? `${m}분 ${sec}초` : `${sec}초`;
+};
 
 export interface ViewHandle {
   dispose(): void;
@@ -59,12 +70,14 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
   const first = r.timed[0];
   const last = r.timed[r.timed.length - 1];
   const highest = r.highestBucket != null ? r.buckets[r.highestBucket]! : null;
+  const waveBuckets = r.buckets.filter((b) => b.count > 0);
 
   const exampleBadge = snapshot.example
     ? h('p', { class: 'example-badge' }, '예시 회고입니다')
     : null;
 
   // 1. 출발
+  const startButton = hasWave ? h('button', { class: 'button primary depart', type: 'button' }, '파도 타러 가기 →') : null;
   const intro = h(
     'section',
     { class: 'intro', 'aria-labelledby': 'repo-title' },
@@ -75,7 +88,7 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
       ? h('p', { class: 'lede' }, `${rangeText(first.day, last.day)}, 고유 커밋 ${nf.format(r.total)}개.`)
       : h('p', { class: 'lede' }, `고유 커밋 ${nf.format(r.total)}개.`),
     hasWave
-      ? h('p', { class: 'how' }, `파도 높이 = 그 ${unitWord(unit)}에 남긴 커밋 수`)
+      ? h('p', { class: 'how' }, `파도 높이 = 그 ${unitWord(unit)}에 남긴 커밋 수. 파도마다 떠 있는 기록 병 ${nf.format(waveBuckets.length)}개를 건지며 등대까지 가 보세요.`)
       : h('p', { class: 'how' }, '기록 시각을 확인할 수 있는 커밋이 없어 파도 없이 기록만 보여 드립니다.'),
     first
       ? h('button', { class: 'record first', type: 'button', onclick: () => openRecordDetail(r, first) },
@@ -84,18 +97,19 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
           h('span', { class: 'record-meta' }, h('span', {}, first.commit.authorName), h('span', {}, formatInstantKo(first.ms))),
         )
       : null,
-    hasWave ? h('p', { class: 'scroll-cue', 'aria-hidden': 'true' }, '스크롤해서 파도 타기 ↓') : null,
+    startButton,
   );
 
-  // 2. 서핑
+  // 2. 서핑: 한 화면짜리 무대에서 좌우로 달리고 뛴다.
   const n = Math.max(1, r.buckets.length);
   const atAxis = (u: number) => `${((Math.min(n, Math.max(0, u)) / n) * 100).toFixed(3)}%`;
   const hudPeriod = h('p', { class: 'hud-period' });
-  // 지금 숫자가 곧 기록 목록을 여는 버튼이다. 따로 “보기” 버튼을 두지 않는다.
+  // 지금 숫자가 곧 기록 목록을 여는 버튼이다.
   const hudCount = h('button', { class: 'hud-count', type: 'button' });
+  const scoreText = h('span', {});
+  const hudScore = h('p', { class: 'hud-score' }, s('svg', { viewBox: '-20 -20 40 40', width: 26, height: 26, 'aria-hidden': 'true' }, messageBottle(false)), scoreText);
   const prevButton = h('button', { class: 'step', type: 'button', 'aria-label': '이전 파도' }, '‹');
   const nextButton = h('button', { class: 'step', type: 'button', 'aria-label': '다음 파도' }, '›');
-  // 축소 보기 위에 바로가기를 둔다: 가장 높은 파도는 봉우리 표시, 연도는 그 위치의 숫자.
   const highestButton = highest
     ? h('button', {
         class: 'peak-mark',
@@ -112,14 +126,37 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
       h('button', { class: 'year', type: 'button', 'data-bucket': y.targetBucket, 'aria-label': `${y.year}년`, style: `left:${atAxis(Math.max(0, y.axisPosition))}` }, String(y.year)),
     ),
   );
-  const svgHost = h('div', { class: 'svg-host' });
+  const svgHost = h('div', {
+    class: 'svg-host',
+    tabindex: '0',
+    role: 'group',
+    'aria-roledescription': '게임',
+    'aria-label': '파도 타기. 왼쪽·오른쪽 화살표로 이동, 스페이스로 점프, Shift를 함께 누르면 빠르게.',
+  });
   const ambient = waterMotion(svgHost);
+  const toast = h('p', { class: 'toast', role: 'status', 'aria-live': 'polite' });
+  const banner = h('p', { class: 'banner', 'aria-hidden': 'true' });
+  const hint = h('p', { class: 'keys-hint', 'aria-hidden': 'true' },
+    h('kbd', {}, '←'), h('kbd', {}, '→'), ' 이동 · ', h('kbd', {}, 'Space'), ' 점프 · ', h('kbd', {}, 'Shift'), ' 빠르게');
+  const padLeft = h('button', { class: 'pad-key', type: 'button', tabindex: '-1' }, '◀');
+  const padRight = h('button', { class: 'pad-key', type: 'button', tabindex: '-1' }, '▶');
+  const padJump = h('button', { class: 'pad-key jump', type: 'button', tabindex: '-1' }, '점프');
+  // 터치 버튼은 화면 위 손가락용이다. 키보드·보조기기는 화살표와 아래 이동 버튼을 쓴다.
+  const pad = h('div', { class: 'pad', 'aria-hidden': 'true' }, h('div', { class: 'pad-move' }, padLeft, padRight), padJump);
+  const goalTitle = h('h2', { id: 'goal-title' }, '등대에 도착했습니다');
+  const goalRank = h('p', { class: 'goal-rank' });
+  const goalFacts = h('dl', { class: 'goal-facts' });
+  const goalFinale = h('button', { class: 'button primary', type: 'button' }, '지나온 파도 보기 ↓');
+  const goalAgain = h('button', { class: 'button', type: 'button' }, '다시 타기');
+  const goal = h('section', { class: 'goal', 'aria-labelledby': 'goal-title', hidden: true },
+    goalTitle, goalRank, goalFacts, h('div', { class: 'goal-actions' }, goalFinale, goalAgain));
+  const overlay = h('div', { class: 'overlay' }, banner, toast, hint, pad, goal);
   const miniHost = h('div', { class: 'mini-host', 'aria-hidden': 'true' });
   const track = h('div', { class: 'track' }, miniHost, highestButton, r.years.length > 1 ? yearNav : null);
   const stage = h(
     'div',
     { class: 'stage' },
-    h('div', { class: 'hud' }, hudPeriod, hudCount),
+    h('div', { class: 'hud' }, h('div', { class: 'hud-now' }, hudPeriod, hudCount), hudScore),
     svgHost,
     h('div', { class: 'controls' }, h('div', { class: 'timeline' }, prevButton, track, nextButton)),
   );
@@ -128,10 +165,11 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
   // 3. 도착
   const share = shareControls(r);
   const finaleWave = h('div', { class: 'finale-wave' });
+  const finaleTitle = h('h2', { id: 'finale-title', tabindex: '-1' }, '지나온 파도');
   const finale = h(
     'section',
     { class: 'finale', 'aria-labelledby': 'finale-title' },
-    h('h2', { id: 'finale-title' }, '지나온 파도'),
+    finaleTitle,
     finaleWave,
     h(
       'dl',
@@ -156,7 +194,7 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
       { class: 'finale-actions' },
       h('button', { class: 'button primary', type: 'button', onclick: () => downloadSnapshot(r) }, '회고 파일 저장'),
       share?.button ?? null,
-      h('button', { class: 'button', type: 'button', onclick: () => window.scrollTo({ top: 0, behavior: 'instant' }) }, '처음부터 다시'),
+      hasWave ? h('button', { class: 'button', type: 'button', onclick: () => playAgain() }, '처음부터 다시 타기') : null,
       h('button', { class: 'button quiet', type: 'button', onclick: onExit }, '다른 저장소로'),
     ),
     share?.status ?? null,
@@ -164,35 +202,108 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
 
   root.replaceChildren(h('div', { class: 'retro' }, intro, surf, finale));
 
-  // --- 스크롤에 따른 상태: 진행값의 순수 함수(PRD §6.4) ---
+  // --- 게임 상태 → 화면. 현재 구간·기간·수는 진행값의 순수 함수다(PRD §6.4) ---
   let layer: ReturnType<typeof createSurfLayer> | null = null;
   let mini: ReturnType<typeof createOverview> | null = null;
-  let unitPx = 1;
+  let world: GameWorld | null = null;
   let current: TraverseState | null = null;
-  let frame = 0;
-
-  const progressFromScroll = () => {
-    if (!surf) return 0;
-    const top = surf.getBoundingClientRect().top + window.scrollY;
-    return Math.min(traversal.totalUnits, Math.max(0, (window.scrollY - top) / unitPx));
-  };
-
+  let shownCollected = -1;
+  let toastTimer = 0;
+  let bannerTimer = 0;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  function render() {
-    frame = 0;
+  const game = createGameController({
+    stage: stage,
+    traversal,
+    world: () => world,
+    reducedMotion: () => motion.matches,
+    onChange: (state, events) => {
+      render(state);
+      for (const e of events) handleEvent(e, state);
+    },
+  });
+
+  function showToast(text: string) {
+    toast.textContent = text;
+    toast.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toast.classList.remove('on'), 2600);
+  }
+
+  function showBanner(text: string) {
+    banner.textContent = text;
+    banner.classList.remove('on');
+    void banner.offsetWidth; // 같은 글자로도 애니메이션을 다시 시작한다.
+    banner.classList.add('on');
+    clearTimeout(bannerTimer);
+    bannerTimer = window.setTimeout(() => banner.classList.remove('on'), 1600);
+  }
+
+  function handleEvent(e: GameEvent, state: GameState) {
+    if (e.kind === 'pickup') {
+      layer?.setCollected(e.bucket);
+      const b = r.buckets[e.bucket]!;
+      const lead = firstLine(b.records[0]!.commit.message);
+      showToast(`${e.golden ? '황금 병! ' : ''}${bucketPeriod(b, unit)} · ${nf.format(b.count)}개의 커밋 — “${lead}”`);
+      hudScore.classList.remove('bump');
+      void hudScore.offsetWidth;
+      hudScore.classList.add('bump');
+    } else if (e.kind === 'finish') {
+      showGoal(state);
+    }
+  }
+
+  function fillGoal(state: GameState) {
+    const got = state.collected.size;
+    const golden = r.highestBucket != null && state.collected.has(r.highestBucket);
+    goalRank.textContent = voyageRank({ collected: got, total: waveBuckets.length, golden, seconds: state.elapsed });
+    goalFacts.replaceChildren(
+      h('div', {}, h('dt', {}, '건진 기록 병'), h('dd', {}, `${nf.format(got)} / ${nf.format(waveBuckets.length)}`)),
+      h('div', {}, h('dt', {}, '황금 병'), h('dd', {}, golden ? '건짐' : '놓침')),
+    );
+    // 움직임 줄이기에서는 한 칸씩 옮기므로 시간이 의미 없다.
+    if (!motion.matches) goalFacts.append(h('div', {}, h('dt', {}, '탄 시간'), h('dd', {}, durationText(state.elapsed))));
+  }
+
+  function showGoal(state: GameState) {
+    fillGoal(state);
+    goal.hidden = false;
+    // 키보드로 달려 왔다면 다음 행동(결말 보기)으로 바로 이어진다.
+    if (stage.contains(document.activeElement)) goalFinale.focus({ preventScroll: true });
+  }
+
+  function render(state: GameState) {
     if (!surf || !layer) return;
-    const state = traversal.stateAt(progressFromScroll());
-    layer.moveTo(motion.matches ? state.bucket + 0.5 : state.u);
-    mini?.setPosition(state.u);
-    if (current && current.bucket === state.bucket && current.segment === state.segment) {
-      current = state;
+    const t = traversal.stateAt(state.p);
+    layer.moveTo(t.u, state.air);
+    mini?.setPosition(t.u);
+    if (state.collected.size !== shownCollected) {
+      shownCollected = state.collected.size;
+      scoreText.textContent = `${nf.format(shownCollected)}/${nf.format(waveBuckets.length)}`;
+      hudScore.setAttribute('aria-label', `건진 기록 병 ${nf.format(shownCollected)}/${nf.format(waveBuckets.length)}개`);
+    }
+    if (state.p > 0.02 || state.air > 0) hint.classList.add('gone');
+    // 도착 패널은 등대 앞에 있을 때만 보인다. 되돌아가 다시 둘러볼 수 있다.
+    const atGoal = state.finished && state.p >= traversal.totalUnits - 1e-6;
+    if (goal.hidden === atGoal) {
+      // 돌아가 병을 더 건지고 다시 오면 그때의 수로 채운다.
+      if (atGoal) fillGoal(state);
+      goal.hidden = !atGoal;
+    }
+    svgHost.toggleAttribute('data-airborne', state.air > 0);
+    if (current && current.bucket === t.bucket && current.segment === t.segment) {
+      current = t;
       return;
     }
-    current = state;
-    const b = r.buckets[state.bucket]!;
-    if (state.segment.kind === 'calm') {
-      const seg = state.segment;
+    // 앞으로 지나며 새해에 들어서면 연도 표지를 띄운다.
+    if (current && t.bucket > current.bucket) {
+      const year = r.years.find((y) => y.targetBucket > current!.bucket && y.targetBucket <= t.bucket);
+      if (year) showBanner(`${year.year}년`);
+    }
+    current = t;
+    const b = r.buckets[t.bucket]!;
+    if (t.segment.kind === 'calm') {
+      const seg = t.segment;
       const fromDay = r.buckets[seg.fromBucket]!.startDay;
       const toDay = r.buckets[seg.toBucket - 1]!.endDay;
       hudPeriod.textContent = rangeText(fromDay, toDay - 1);
@@ -209,48 +320,73 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
       hudCount.disabled = false;
       hudCount.setAttribute('aria-label', `${nf.format(b.count)}개의 커밋 · 이 ${unitWord(unit)}의 기록 보기`);
     }
-    prevButton.disabled = traversal.previousWave(state.bucket) === null;
-    nextButton.disabled = traversal.nextWave(state.bucket) === null;
+    prevButton.disabled = traversal.previousWave(t.bucket) === null;
+    nextButton.disabled = traversal.nextWave(t.bucket) === null;
   }
 
-  const schedule = () => {
-    if (!frame) frame = requestAnimationFrame(render);
-  };
-
-  /** 직접 이동: 스크롤을 옮기고 같은 동기 흐름에서 숫자를 갱신한다. */
+  /** 직접 이동: 그 구간 중앙에 서퍼를 놓고 같은 흐름에서 숫자를 갱신한다. */
   function goToBucket(bucket: number) {
-    if (!surf) return;
-    const top = surf.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + traversal.progressOfBucket(bucket) * unitPx, behavior: 'instant' });
-    if (frame) cancelAnimationFrame(frame);
-    render();
+    game.jumpTo(traversal.progressOfBucket(bucket));
+  }
+
+  function playAgain() {
+    goal.hidden = true;
+    game.reset();
+    surf?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    svgHost.focus({ preventScroll: true });
   }
 
   function layout() {
     if (!surf) return;
-    const keep = current ? current.progress : progressFromScroll();
     const width = svgHost.clientWidth || window.innerWidth;
     const height = Math.max(220, svgHost.clientHeight);
     const g = geometryFor(width, height);
     const refX = Math.round(width * 0.38);
-    layer = createSurfLayer(r, g, refX);
-    svgHost.replaceChildren(layer.svg, ambient.button);
+    // 병은 파도 마루(구간 중앙의 표시 높이) 위에 뜬다. 높은 파도의 병은 그만큼 높이 있다.
+    const pickups: Pickup[] = waveBuckets.map((b) => ({
+      bucket: b.index,
+      progress: traversal.progressOfBucket(b.index),
+      height: b.display * g.maxHeight + TUNING.pickupLift,
+      golden: b.index === r.highestBucket,
+    }));
+    layer = createSurfLayer(r, g, refX, { pickups, goal: true });
+    for (const bucket of game.state.collected) layer.setCollected(bucket);
+    const l = layer;
+    world = {
+      totalUnits: traversal.totalUnits,
+      pickups,
+      surfaceAt: (p) => l.heightAt(traversal.stateAt(p).u),
+      riderHeight: RIDER_HEIGHT,
+      waveScale: g.maxHeight,
+      pickupReach: PICKUP_REACH_PX / g.bucketWidth,
+    };
+    svgHost.replaceChildren(layer.svg, overlay, ambient.button);
     mini = createOverview(r, Math.max(120, miniHost.clientWidth), 32, { className: 'mini-svg' });
     miniHost.replaceChildren(mini.svg);
-    const previousUnitPx = unitPx;
-    unitPx = Math.max(160, window.innerHeight * UNIT_VIEWPORT_RATIO);
-    surf.style.setProperty('--surf-length', `${traversal.totalUnits * unitPx}px`);
     current = null;
-    // 단위 길이가 바뀐 경우에만 같은 진행값으로 스크롤을 옮긴다.
-    if (keep > 0 && unitPx !== previousUnitPx) {
-      const top = surf.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({ top: top + keep * unitPx, behavior: 'instant' });
-    }
-    render();
+    shownCollected = -1;
+    render(game.state);
     const fw = Math.max(200, finaleWave.clientWidth);
     finaleWave.replaceChildren(createOverview(r, fw, Math.round(Math.min(160, fw * 0.3)), { highlightBucket: r.highestBucket, className: 'finale-svg' }).svg);
   }
 
+  game.bindHold(padLeft, 'left');
+  game.bindHold(padRight, 'right');
+  game.bindHold(padJump, 'jump');
+  startButton?.addEventListener('click', () => {
+    surf?.scrollIntoView({ block: 'start', behavior: motion.matches ? 'instant' : 'smooth' });
+    svgHost.focus({ preventScroll: true });
+  });
+  goalFinale.addEventListener('click', () => {
+    finale.scrollIntoView({ block: 'start', behavior: motion.matches ? 'instant' : 'smooth' });
+    // 포커스를 결말로 옮겨 무대 조작 키가 더는 서퍼를 움직이지 않게 한다.
+    finaleTitle.focus({ preventScroll: true });
+  });
+  // 마우스로 이동 버튼을 누른 뒤에도 Space가 그 버튼이 아니라 점프가 되게 무대로 포커스를 돌린다.
+  stage.querySelector('.controls')!.addEventListener('click', (e) => {
+    if ((e as MouseEvent).detail > 0 && (e.target as HTMLElement).closest('button, .mini-host')) svgHost.focus({ preventScroll: true });
+  });
+  goalAgain.addEventListener('click', playAgain);
   hudCount.addEventListener('click', () => {
     if (current && current.segment.kind === 'wave') openBucketRecords(r, r.buckets[current.bucket]!, unit);
   });
@@ -289,8 +425,8 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
       onResize();
     }
   });
-  motion.addEventListener('change', schedule);
-  window.addEventListener('scroll', schedule, { passive: true });
+  const onMotion = () => game.jumpTo(game.state.p);
+  motion.addEventListener('change', onMotion);
   window.addEventListener('resize', onResize);
   window.scrollTo({ top: 0, behavior: 'instant' });
   layout();
@@ -298,13 +434,14 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
 
   return {
     dispose() {
-      motion.removeEventListener('change', schedule);
+      motion.removeEventListener('change', onMotion);
+      game.dispose();
       ambient.dispose();
       hostObserver.disconnect();
-      window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', onResize);
-      cancelAnimationFrame(frame);
       cancelAnimationFrame(resizeFrame);
+      clearTimeout(toastTimer);
+      clearTimeout(bannerTimer);
       document.querySelectorAll('dialog').forEach((d) => d.close());
     },
   };

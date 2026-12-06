@@ -302,12 +302,6 @@ a {
   font-size: 0.875rem;
 }
 
-.scroll-cue {
-  margin-top: 1.5rem;
-  color: var(--water);
-  font-weight: 600;
-}
-
 .topbar {
   position: absolute;
   top: 0.75rem;
@@ -381,12 +375,10 @@ a {
 /* ---------- 서핑 ---------- */
 .surf {
   position: relative;
-  height: calc(var(--surf-length, 0px) + 100svh);
 }
 
 .stage {
-  position: sticky;
-  top: 0;
+  position: relative;
   height: 100svh;
   display: grid;
   grid-template-rows: auto minmax(220px, 1fr) auto;
@@ -395,10 +387,40 @@ a {
 }
 
 .hud {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
   padding: 0.9rem var(--gutter) 0;
   max-width: 72rem;
   width: 100%;
   margin: 0 auto;
+}
+
+.hud-now {
+  min-width: 0;
+}
+
+/* 건진 기록 병. 커밋 수와 헷갈리지 않게 병 그림과 “n/전체”로만 쓴다. */
+.hud-score {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.2rem 0 0;
+  padding: 0.25rem 0.7rem 0.25rem 0.35rem;
+  border-radius: 999px;
+  background: rgb(247 251 251 / 0.75);
+  font: 700 1rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-score.bump {
+  animation: score-bump 0.45s ease-out;
+}
+
+@keyframes score-bump {
+  30% { transform: scale(1.18); background: #fff1b0; }
 }
 
 .hud-period {
@@ -461,6 +483,234 @@ a {
   position: relative;
   min-height: 0;
   overflow: hidden;
+}
+
+/* 무대 위 글자·버튼 층. 장식 그림 위에 있지만 입력은 통과시킨다(버튼만 받는다). */
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.svg-host:focus-visible {
+  outline: 2px solid rgb(12 51 80 / 0.35);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* 무대에서는 잔물결 토글을 위쪽 구석으로 옮겨 터치 버튼과 겹치지 않게 한다. */
+.svg-host .water-toggle {
+  inset: 0.6rem 0.6rem auto auto;
+}
+
+.toast {
+  position: absolute;
+  inset: 0.5rem 3rem auto;
+  max-width: 34rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin: 0 auto;
+  padding: 0.4rem 0.9rem;
+  border-radius: 10px;
+  background: rgb(12 51 80 / 0.88);
+  color: var(--foam);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast:empty {
+  display: none;
+}
+
+.toast.on {
+  opacity: 1;
+  transform: none;
+}
+
+.banner {
+  position: absolute;
+  inset: 28% 0 auto;
+  margin: 0;
+  text-align: center;
+  font: 700 clamp(2.4rem, 1.6rem + 5vw, 4.6rem)/1 var(--serif);
+  color: var(--foam);
+  -webkit-text-stroke: 2px var(--water-deep);
+  paint-order: stroke fill;
+  opacity: 0;
+}
+
+.banner.on {
+  animation: banner-in 1.6s ease-out;
+}
+
+@keyframes banner-in {
+  0% { opacity: 0; transform: scale(0.8); }
+  15%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
+.keys-hint {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 0.8rem;
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  border-radius: 8px;
+  background: rgb(247 251 251 / 0.8);
+  font-size: 0.875rem;
+  transition: opacity 0.4s;
+}
+
+.keys-hint.gone {
+  opacity: 0;
+}
+
+.keys-hint kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 0.15em;
+  padding: 0 0.35em;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--foam);
+  font: 600 0.8125rem/1.5 var(--sans);
+  text-align: center;
+}
+
+/* 터치 버튼: 왼손 이동, 오른손 점프. 손가락 기기·좁은 화면에서만 보인다. */
+.pad {
+  position: absolute;
+  inset: auto var(--gutter) 0.7rem;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.pad-move {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.pad-key {
+  inline-size: 56px;
+  block-size: 56px;
+  border: 2px solid rgb(247 251 251 / 0.85);
+  border-radius: 50%;
+  background: rgb(12 51 80 / 0.45);
+  color: var(--foam);
+  font: 600 1.1rem/1 var(--sans);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pad-key.jump {
+  inline-size: 68px;
+  block-size: 68px;
+  font-size: 0.9375rem;
+}
+
+.pad-key.held {
+  background: rgb(12 51 80 / 0.75);
+  transform: scale(0.94);
+}
+
+@media (pointer: coarse), (max-width: 40rem) {
+  .pad {
+    display: flex;
+  }
+
+  .keys-hint {
+    display: none;
+  }
+}
+
+.goal {
+  position: absolute;
+  inset: 12% var(--gutter) auto;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 1.1rem 1.2rem;
+  border-radius: 14px;
+  background: rgb(247 251 251 / 0.95);
+  box-shadow: 0 10px 30px rgb(12 51 80 / 0.25);
+  pointer-events: auto;
+  text-align: center;
+}
+
+.goal h2 {
+  margin: 0;
+  font: 700 1.5rem/1.3 var(--serif);
+}
+
+.goal-rank {
+  margin: 0.2rem 0 0.6rem;
+  color: var(--muted);
+}
+
+.goal-facts {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0 0 0.9rem;
+}
+
+.goal-facts dt {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.goal-facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.depart {
+  justify-self: start;
+}
+
+.surf-svg .pickup {
+  transition: opacity 0.35s, transform 0.35s;
+}
+
+.surf-svg .pickup.got {
+  opacity: 0;
+  transform: translateY(-36px) scale(1.4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surf-svg .pickup:not(.got) {
+    animation: bottle-bob 2.4s ease-in-out infinite;
+  }
+
+  .surf-svg .lighthouse .beam {
+    animation: beam 3s ease-in-out infinite;
+  }
+}
+
+@keyframes bottle-bob {
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes beam {
+  50% { opacity: 0.15; }
 }
 
 .surf-svg {
@@ -851,6 +1101,6 @@ dialog.sheet h1 {
   .idle-swell { transform-origin: 0 var(--sea-level); animation: ocean-swell 6.8s ease-in-out infinite; }
   .glint-row { animation: reflected-light var(--period) ease-in-out var(--delay) infinite; }
   .lip-drip { animation: foam-fall 2.7s ease-in -1s infinite; }
-  :is(.still-water, body:has(dialog:modal)) :is(.idle-swell,.glint-row,.lip-drip) { animation-play-state: paused; }
+  :is(.still-water, body:has(dialog:modal)) :is(.idle-swell,.glint-row,.lip-drip,.pickup,.beam) { animation-play-state: paused; }
 }
 @media (prefers-reduced-motion: reduce) { .water-toggle { display: none; } }

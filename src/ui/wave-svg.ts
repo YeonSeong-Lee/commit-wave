@@ -1,7 +1,7 @@
 import { WAVE_V1 } from '../domain/retrospective';
 import { overviewColumns, sampleSurface, surfaceHeight } from '../domain/surface';
 import { s } from './dom';
-import { breakingFoam, coast, summerCloud, surfer } from './surf-art';
+import { breakingFoam, coast, lighthouse, messageBottle, summerCloud, surfer } from './surf-art';
 import type { Ready } from './format';
 
 const f = WAVE_V1.minDisplayRatio;
@@ -69,12 +69,23 @@ function crestPath(display: number[], g: WaveGeometry, samplesPerBucket: number)
 
 export interface SurfLayer {
   svg: SVGSVGElement;
-  /** 축 좌표 u를 기준선 x에 놓는다. */
-  moveTo(u: number): void;
+  /** 축 좌표 u를 기준선 x에 놓는다. air는 수면에서 뛰어오른 높이(px). */
+  moveTo(u: number, air?: number): void;
+  /** 축 좌표 u에서 서퍼 발이 닿는 수면 높이(해수면 기준 px). */
+  heightAt(u: number): number;
+  /** 주운 병을 표시한다. */
+  setCollected(bucket: number): void;
+}
+
+export interface SurfExtras {
+  /** 구간 중앙 위에 띄울 기록 병. height는 해수면 기준 px. */
+  pickups?: ReadonlyArray<{ bucket: number; height: number; golden: boolean }>;
+  /** 축 끝에 도착점(등대)을 둔다. */
+  goal?: boolean;
 }
 
 /** 서핑 화면의 수면. 한 번 그리고 transform으로만 움직인다. */
-export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number): SurfLayer {
+export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number, extras: SurfExtras = {}): SurfLayer {
   const display = r.buckets.map((b) => b.display);
   const world = s('g', { class: 'world' });
   const crest = crestPath(display, g, 80);
@@ -115,6 +126,19 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number): 
 
   world.append(sea);
 
+  if (extras.goal) {
+    const x = display.length * g.bucketWidth + Math.min(140, g.width * .3);
+    world.append(s('g', { transform: `translate(${x},${g.seaLevel - 6})` }, lighthouse()));
+  }
+  const bottles = new Map<number, SVGGElement>();
+  const bottleHeight = new Map((extras.pickups ?? []).map((k) => [k.bucket, k.height]));
+  for (const k of extras.pickups ?? []) {
+    const art = s('g', { class: 'pickup' }, messageBottle(k.golden));
+    const holder = s('g', { transform: `translate(${(k.bucket + .5) * g.bucketWidth},${g.seaLevel - k.height})` }, art);
+    bottles.set(k.bucket, art);
+    world.append(holder);
+  }
+
   // 연도 표식만 남긴다. 기간과 수는 화면 위의 숫자가 알려 준다.
   for (const ym of r.years) {
     const x = Math.max(0, ym.axisPosition) * g.bucketWidth;
@@ -140,6 +164,8 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number): 
   }
   const rider = surfer();
   const marker = s('g', { transform: `translate(${referenceX},0)` }, rider);
+  // 높이 뛴 서퍼와 큰 파도가 화면 위로 나가지 않게 장면 전체를 내린다(배경 하늘·먼 육지는 그대로).
+  const scene = s('g', { class: 'scene' }, world, glints, s('g', { class: 'idle-swell' }, marker));
   const svg = s(
     'svg',
     {
@@ -157,17 +183,23 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number): 
     distant.layer,
     headland.layer,
     s('rect', { x: 0, y: horizon + 8, width: g.width, height: g.height - horizon - 8, fill: '#8ac9c5' }),
-    world,
-    glints,
-    s('g', { class: 'idle-swell' }, marker),
+    scene,
   );
 
 
   svg.style.setProperty('--sea-level', `${g.seaLevel}px`);
   let previousBucket = -1;
+  let camera = 0;
+  const headroom = Math.max(48, g.height * .1);
   return {
     svg,
-    moveTo(u: number) {
+    heightAt(u: number) {
+      return g.seaLevel - surfPoint(display, u, g).y;
+    },
+    setCollected(bucket: number) {
+      bottles.get(bucket)?.classList.add('got');
+    },
+    moveTo(u: number, air = 0) {
       const bucket = Math.floor(u);
       if (previousBucket !== bucket) droplets.get(previousBucket)?.removeAttribute('transform');
       previousBucket = bucket;
@@ -179,7 +211,28 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number): 
       const before = surfPoint(display, u - delta, g);
       const after = surfPoint(display, u + delta, g);
       const angle = Math.atan2(after.y - before.y, Math.max(1, after.x - before.x)) * 180 / Math.PI;
-      rider.setAttribute('transform', `translate(${(point.x - u * g.bucketWidth).toFixed(2)},${point.y.toFixed(2)}) rotate(${Math.max(-38, Math.min(38, angle))})`);
+      // 공중에서는 보드를 수평 쪽으로 눕혀 착수 자세를 잡는다.
+      const grounded = Math.max(0, 1 - air / 60);
+      const tilt = Math.max(-38, Math.min(38, angle)) * grounded;
+      const riderY = point.y - air;
+      // 말린 입술을 따라 뒤로 밀리는 가로 어긋남도 공중에서는 풀어 기준선 위에 둔다.
+      const riderX = (point.x - u * g.bucketWidth) * grounded;
+      rider.setAttribute('transform', `translate(${riderX.toFixed(2)},${riderY.toFixed(2)}) rotate(${tilt.toFixed(2)})`);
+      // 서퍼 머리(약 50px)가 위 여백 안에 들어오도록 장면을 내린다. 아래로 너무 내리지는 않는다.
+      // 가까운 병도 화면 안에 들인다: 다가갈수록(구간 중앙에서 0.9 이내) 병 꼭대기까지 보이게 서서히 내린다.
+      let top = riderY - 56;
+      for (const b of [Math.floor(u - .5), Math.floor(u + .5)]) {
+        const height = bottleHeight.get(b);
+        if (height === undefined) continue;
+        const w = Math.max(0, 1 - Math.abs(u - (b + .5)) / .9);
+        top = Math.min(top, top + (Math.min(top, g.seaLevel - height - 24) - top) * w);
+      }
+      const want = Math.min(g.height * .45, Math.max(0, headroom - top));
+      // 서퍼 위치가 연속이라 카메라도 연속이다. 따로 따라가기 지연을 두지 않는다(멈추면 화면도 멈춘다).
+      if (Math.abs(want - camera) > .25) {
+        camera = want;
+        scene.setAttribute('transform', `translate(0,${camera.toFixed(1)})`);
+      }
       const travel = u * g.bucketWidth;
       distant.layer.setAttribute('transform', `translate(${-(travel * .12 % distant.period)},0)`);
       headland.layer.setAttribute('transform', `translate(${-(travel * .32 % headland.period)},0)`);
