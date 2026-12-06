@@ -302,12 +302,6 @@ a {
   font-size: 0.875rem;
 }
 
-.scroll-cue {
-  margin-top: 1.5rem;
-  color: var(--water);
-  font-weight: 600;
-}
-
 .topbar {
   position: absolute;
   top: 0.75rem;
@@ -381,12 +375,10 @@ a {
 /* ---------- 서핑 ---------- */
 .surf {
   position: relative;
-  height: calc(var(--surf-length, 0px) + 100svh);
 }
 
 .stage {
-  position: sticky;
-  top: 0;
+  position: relative;
   height: 100svh;
   display: grid;
   grid-template-rows: auto minmax(220px, 1fr) auto;
@@ -395,10 +387,60 @@ a {
 }
 
 .hud {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
   padding: 0.9rem var(--gutter) 0;
   max-width: 72rem;
   width: 100%;
   margin: 0 auto;
+}
+
+.hud-now {
+  min-width: 0;
+}
+
+/* 건진 기록 병. 커밋 수와 헷갈리지 않게 병 그림과 “n/전체”로만 쓴다. */
+.hud-score {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.2rem 0 0;
+  padding: 0.25rem 0.7rem 0.25rem 0.35rem;
+  border-radius: 999px;
+  background: rgb(247 251 251 / 0.75);
+  font: 700 1rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-score.bump {
+  animation: score-bump 0.45s ease-out;
+}
+
+@keyframes score-bump {
+  30% { transform: scale(1.18); background: #fff1b0; }
+}
+
+/* 연속 줍기 표: 병 표 안의 작은 알약. */
+.hud-combo {
+  margin-left: 0.2rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #ffe08a;
+  font: 700 0.8125rem/1.2 var(--sans);
+  white-space: nowrap;
+}
+
+.hud-combo.bump {
+  animation: combo-pop 0.4s ease-out;
+}
+
+@keyframes combo-pop {
+  0% { transform: scale(0.6); }
+  50% { transform: scale(1.25); }
 }
 
 .hud-period {
@@ -461,6 +503,349 @@ a {
   position: relative;
   min-height: 0;
   overflow: hidden;
+}
+
+/* 무대 위 글자·버튼 층. 장식 그림 위에 있지만 입력은 통과시킨다(버튼만 받는다). */
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.svg-host:focus-visible {
+  outline: 2px solid rgb(12 51 80 / 0.35);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* 무대에서는 잔물결 토글을 위쪽 구석으로 옮겨 터치 버튼과 겹치지 않게 한다. */
+.svg-host .water-toggle {
+  inset: 0.6rem 0.6rem auto auto;
+}
+
+/* 알림은 해수면 아래 깊은 물 띠에 띄운다. 병·서퍼는 늘 해수면 위에 있어 가려지지 않는다. */
+.toast {
+  position: absolute;
+  inset: auto 3rem 0.8rem;
+  max-width: 34rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin: 0 auto;
+  padding: 0.4rem 0.9rem;
+  border-radius: 10px;
+  background: rgb(12 51 80 / 0.88);
+  color: var(--foam);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast:empty {
+  display: none;
+}
+
+/* 물 띠가 화면 밖으로 밀려났을 때: 무대 위쪽(카메라가 비워 두는 머리 위 여백). */
+.toast.high {
+  inset: 0.5rem 3rem auto;
+  transform: translateY(-6px);
+}
+
+.toast.on {
+  opacity: 1;
+  transform: none;
+}
+
+.banner {
+  position: absolute;
+  inset: 28% 0 auto;
+  margin: 0;
+  text-align: center;
+  font: 700 clamp(2.4rem, 1.6rem + 5vw, 4.6rem)/1 var(--serif);
+  color: var(--foam);
+  -webkit-text-stroke: 2px var(--water-deep);
+  paint-order: stroke fill;
+  opacity: 0;
+}
+
+.banner.on {
+  animation: banner-in 1.6s ease-out;
+}
+
+@keyframes banner-in {
+  0% { opacity: 0; transform: scale(0.8); }
+  15%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
+.keys-hint {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 0.8rem;
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  border-radius: 8px;
+  background: rgb(247 251 251 / 0.8);
+  font-size: 0.875rem;
+  transition: opacity 0.4s;
+}
+
+.keys-hint.gone {
+  opacity: 0;
+}
+
+.keys-hint kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 0.15em;
+  padding: 0 0.35em;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--foam);
+  font: 600 0.8125rem/1.5 var(--sans);
+  text-align: center;
+}
+
+/* 터치 버튼: 왼손 이동, 오른손 점프. 손가락 기기·좁은 화면에서만 보인다. */
+.pad {
+  position: absolute;
+  inset: auto var(--gutter) 0.7rem;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.pad-move {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.pad-key {
+  inline-size: 56px;
+  block-size: 56px;
+  border: 2px solid rgb(247 251 251 / 0.85);
+  border-radius: 50%;
+  background: rgb(12 51 80 / 0.45);
+  color: var(--foam);
+  font: 600 1.1rem/1 var(--sans);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pad-key.jump {
+  inline-size: 68px;
+  block-size: 68px;
+  font-size: 0.9375rem;
+}
+
+.pad-key.held {
+  background: rgb(12 51 80 / 0.75);
+  transform: scale(0.94);
+}
+
+@media (pointer: coarse), (max-width: 40rem) {
+  .pad {
+    display: flex;
+  }
+
+  .keys-hint {
+    display: none;
+  }
+
+  /* 세로 화면: 터치 버튼 바로 위. */
+  .toast {
+    inset: auto var(--gutter) calc(0.7rem + 68px + 0.6rem);
+  }
+}
+
+/* 가로 화면은 물 띠가 얇아 버튼 사이에 둔다(왼쪽 이동 버튼 두 개, 오른쪽 점프). */
+@media (pointer: coarse) and (orientation: landscape), (max-width: 40rem) and (orientation: landscape) {
+  .toast {
+    inset: auto calc(var(--gutter) + 80px) 0.4rem calc(var(--gutter) + 134px);
+  }
+}
+
+.goal {
+  position: absolute;
+  inset: 12% var(--gutter) auto;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 1.1rem 1.2rem;
+  border-radius: 14px;
+  background: rgb(247 251 251 / 0.95);
+  box-shadow: 0 10px 30px rgb(12 51 80 / 0.25);
+  pointer-events: auto;
+  text-align: center;
+}
+
+/* 도착하면 읽기 위치로 제목에 포커스를 옮긴다(스크립트 포커스라 테두리는 그리지 않는다). */
+.goal h2:focus,
+.goal h2:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* 도착 패널이 떠 있는 동안 병 알림은 숨긴다(패널과 겹치지 않게). */
+.overlay:has(.goal:not([hidden])) .toast {
+  visibility: hidden;
+}
+
+.goal h2 {
+  margin: 0;
+  font: 700 1.5rem/1.3 var(--serif);
+}
+
+.goal-rank {
+  margin: 0.2rem 0 0.6rem;
+  color: var(--muted);
+}
+
+.goal-record {
+  margin: -0.3rem 0 0.7rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.goal-record.new {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #fff1b0;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.goal-facts {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0 0 0.9rem;
+}
+
+.goal-facts dt {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.goal-facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.depart {
+  justify-self: start;
+}
+
+.surf-svg .pickup {
+  transition: opacity 0.35s, transform 0.35s;
+}
+
+.surf-svg .pickup.got {
+  opacity: 0;
+  transform: translateY(-36px) scale(1.4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surf-svg .pickup:not(.got) {
+    animation: bottle-bob 2.4s ease-in-out infinite;
+  }
+
+  .surf-svg .lighthouse .beam {
+    animation: beam 3s ease-in-out infinite;
+  }
+}
+
+/* 병을 건질 때 퍼지는 빛, 착수 물보라, 황금 병의 흔들림. 움직임 줄이기에서는 만들지 않는다. */
+.surf-svg .burst circle,
+.surf-svg .burst line {
+  fill: none;
+  stroke: #fffbe6;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.surf-svg .burst.golden circle,
+.surf-svg .burst.golden line {
+  stroke: #ffd65a;
+  stroke-width: 4;
+}
+
+.surf-svg .burst {
+  animation: burst 0.6s ease-out forwards;
+}
+
+.surf-svg .burst.golden {
+  animation-duration: 0.7s;
+}
+
+@keyframes burst {
+  0% { opacity: 1; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+
+.surf-svg .splash path {
+  fill: none;
+  stroke: #f4fffb;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.surf-svg .splash ellipse {
+  fill: rgb(244 255 251 / 0.7);
+}
+
+.surf-svg .splash {
+  animation: splash 0.55s ease-out forwards;
+}
+
+@keyframes splash {
+  0% { opacity: 1; }
+  100% { opacity: 0; translate: 0 -10px; }
+}
+
+.surf-svg.shake {
+  animation: shake 0.35s ease-out;
+}
+
+@keyframes shake {
+  20% { translate: -6px 3px; }
+  40% { translate: 5px -3px; }
+  60% { translate: -3px 2px; }
+  80% { translate: 2px -1px; }
+}
+
+/* 내리막에서 얻은 속도로 달리는 중: 물살 꼬리가 길어진다. */
+.surf-svg .surfer .wake {
+  transform-origin: -21px 0;
+  transition: transform 0.2s;
+}
+
+.svg-host[data-fast] .surf-svg .surfer .wake {
+  transform: scaleX(1.9) scaleY(1.2);
+}
+
+@keyframes bottle-bob {
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes beam {
+  50% { opacity: 0.15; }
 }
 
 .surf-svg {
@@ -851,6 +1236,84 @@ dialog.sheet h1 {
   .idle-swell { transform-origin: 0 var(--sea-level); animation: ocean-swell 6.8s ease-in-out infinite; }
   .glint-row { animation: reflected-light var(--period) ease-in-out var(--delay) infinite; }
   .lip-drip { animation: foam-fall 2.7s ease-in -1s infinite; }
-  :is(.still-water, body:has(dialog:modal)) :is(.idle-swell,.glint-row,.lip-drip) { animation-play-state: paused; }
+  :is(.still-water, body:has(dialog:modal)) :is(.idle-swell,.glint-row,.lip-drip,.pickup,.beam) { animation-play-state: paused; }
 }
 @media (prefers-reduced-motion: reduce) { .water-toggle { display: none; } }
+
+/* 낮은 가로 화면: 숫자 판을 한 줄로, 시간 막대를 얇게 해 게임 화면 높이를 확보한다. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .hud {
+    align-items: center;
+    padding-top: 0.35rem;
+  }
+
+  .hud-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.9rem;
+  }
+
+  .hud-period {
+    margin: 0;
+    font-size: 0.875rem;
+  }
+
+  .hud-count {
+    --count-size: 1.75rem;
+    min-block-size: auto;
+    font-size: 1rem;
+  }
+
+  .controls {
+    padding-block: 0.3rem max(0.3rem, env(safe-area-inset-bottom));
+  }
+
+  .timeline {
+    grid-template-columns: 40px 1fr 40px;
+  }
+
+  .step {
+    inline-size: 40px;
+    block-size: 40px;
+    font-size: 1.4rem;
+  }
+
+  .mini-host,
+  .mini-svg {
+    height: 30px;
+  }
+}
+
+/* 작은 무대: 도착 패널을 위로 붙이고 촘촘하게. 그래도 넘치면 패널 안에서 스크롤한다. */
+@media (max-height: 40rem), (max-width: 30rem) {
+  .goal {
+    inset: 0.5rem var(--gutter) auto;
+    max-height: calc(100% - 1rem);
+    overflow-y: auto;
+    padding: 0.7rem 0.9rem;
+  }
+
+  .goal h2 {
+    font-size: 1.2rem;
+  }
+
+  .goal-rank {
+    margin: 0 0 0.3rem;
+    font-size: 0.875rem;
+  }
+
+  .goal-record {
+    margin: 0 0 0.4rem;
+    font-size: 0.8125rem;
+  }
+
+  .goal-facts {
+    gap: 0.2rem 0.8rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .goal-facts dt {
+    font-size: 0.75rem;
+  }
+}

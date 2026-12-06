@@ -3,7 +3,7 @@ import { s } from './dom';
 /** Side elevation, with the board's contact point at (0, 0). */
 export function surfer() {
   return s('g', { class: 'surfer' },
-    s('path', { fill: '#e5ffed', d: 'M-21 0q-17 2-28-10 4 9 13 12-11 0-19-4 7 9 34 5Z' }),
+    s('path', { class: 'wake', fill: '#e5ffed', d: 'M-21 0q-17 2-28-10 4 9 13 12-11 0-19-4 7 9 34 5Z' }),
     s('path', { fill: '#fdac50', stroke: '#23394a', 'stroke-width': 1.5,
       d: 'M-26-3Q-13-2 2-3q17 0 30-5-4 8-22 10-22 3-36-5Z' }),
     s('path', { fill: 'none', stroke: '#23394a', 'stroke-width': 5.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
@@ -56,4 +56,35 @@ export function coast(width: number, horizon: number, near: boolean) {
     layer.append(tile);
   }
   return { layer, period };
+}
+
+/** 기록을 담은 유리병. 중심이 (0, 0). 황금 병은 가장 높은 파도의 것. */
+export function messageBottle(golden: boolean) {
+  const glass = golden ? '#ffd45c' : '#bff0e6';
+  const edge = golden ? '#9a6a12' : '#2f6f7a';
+  return s('g', { class: golden ? 'bottle golden' : 'bottle' },
+    s('ellipse', { class: 'bottle-glow', cx: 0, cy: 0, rx: 19, ry: 19, fill: golden ? '#fff1b0' : '#effff9', opacity: .55 }),
+    s('g', { transform: 'rotate(-18)' },
+      s('path', { fill: glass, stroke: edge, 'stroke-width': 1.6, 'stroke-linejoin': 'round',
+        d: 'M-4-13h8v4q6 3 6 10v10q0 4-4 4h-12q-4 0-4-4V1q0-7 6-10Z' }),
+      s('rect', { x: -4.5, y: -17, width: 9, height: 5, rx: 1.5, fill: '#a8714a', stroke: '#5b3a25', 'stroke-width': 1.2 }),
+      s('path', { fill: '#fff8e3', stroke: '#b89462', 'stroke-width': .9, d: 'M-5 0h10v9h-10Z' }),
+      s('path', { stroke: '#b89462', 'stroke-width': .9, d: 'M-3 3h6M-3 6h4' }),
+      s('path', { fill: 'none', stroke: '#fff', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-opacity': .8, d: 'M-7 2v6' }),
+    ),
+  );
+}
+
+/** 도착점의 등대. 바닥(바위 윗면) 가운데가 (0, 0). */
+export function lighthouse() {
+  return s('g', { class: 'lighthouse' },
+    s('path', { fill: '#5d6f6a', d: 'M-70 40q8-34 40-40h62q34 6 40 40Z' }),
+    s('path', { fill: '#7f938b', d: 'M-52 30q10-24 30-26h44q22 4 30 26Z' }),
+    s('path', { fill: '#fbf4e4', stroke: '#23394a', 'stroke-width': 2, d: 'M-20 2l7-112h26l7 112Z' }),
+    s('path', { fill: '#d9533b', d: 'M-18.6-20l1.6-24h34l1.6 24ZM-15.4-68l1.4-22h28l1.4 22Z' }),
+    s('rect', { x: -17, y: -128, width: 34, height: 18, rx: 2, fill: '#ffe48a', stroke: '#23394a', 'stroke-width': 2 }),
+    s('path', { fill: '#23394a', d: 'M-21-128h42l-6-12h-30Z' }),
+    s('path', { class: 'beam', fill: '#fff3b8', opacity: .55, d: 'M17-122l120-28v38Z' }),
+    s('path', { fill: '#23394a', d: 'M-6 2v-16q6-6 12 0v16Z' }),
+  );
 }
