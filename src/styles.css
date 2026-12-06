@@ -1117,3 +1117,48 @@ dialog.sheet h1 {
   :is(.still-water, body:has(dialog:modal)) :is(.idle-swell,.glint-row,.lip-drip,.pickup,.beam) { animation-play-state: paused; }
 }
 @media (prefers-reduced-motion: reduce) { .water-toggle { display: none; } }
+
+/* 낮은 가로 화면: 숫자 판을 한 줄로, 시간 막대를 얇게 해 게임 화면 높이를 확보한다. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .hud {
+    align-items: center;
+    padding-top: 0.35rem;
+  }
+
+  .hud-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.9rem;
+  }
+
+  .hud-period {
+    margin: 0;
+    font-size: 0.875rem;
+  }
+
+  .hud-count {
+    --count-size: 1.75rem;
+    min-block-size: auto;
+    font-size: 1rem;
+  }
+
+  .controls {
+    padding-block: 0.3rem max(0.3rem, env(safe-area-inset-bottom));
+  }
+
+  .timeline {
+    grid-template-columns: 40px 1fr 40px;
+  }
+
+  .step {
+    inline-size: 40px;
+    block-size: 40px;
+    font-size: 1.4rem;
+  }
+
+  .mini-host,
+  .mini-svg {
+    height: 30px;
+  }
+}

@@ -227,7 +227,8 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number, e
         const w = Math.max(0, 1 - Math.abs(u - (b + .5)) / .9);
         top = Math.min(top, top + (Math.min(top, g.seaLevel - height - 24) - top) * w);
       }
-      const want = Math.min(g.height * .45, Math.max(0, headroom - top));
+      // 낮은 가로 화면에서는 큰 파도 위 최고 점프까지 따라 올라가야 서퍼가 잘리지 않는다.
+      const want = Math.min(g.height * .75, Math.max(0, headroom - top));
       // 서퍼 위치가 연속이라 카메라도 연속이다. 따로 따라가기 지연을 두지 않는다(멈추면 화면도 멈춘다).
       if (Math.abs(want - camera) > .25) {
         camera = want;
