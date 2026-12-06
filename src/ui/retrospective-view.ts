@@ -223,9 +223,21 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
     },
   });
 
+  /**
+   * 알림은 해수면 아래 물 띠에 뜬다. 높이 뛰어 카메라가 물을 아래로 밀어내면(낮은 가로 화면)
+   * 물 띠가 사라지므로 무대 위쪽 여백으로 옮긴다. 위쪽은 카메라가 늘 비워 두는 머리 위 공간이다.
+   * 떠 있는 동안 아래→위로만 옮겨 오르내림에 따라 깜빡이지 않게 한다.
+   */
+  function placeToast() {
+    if (!layer || !toast.classList.contains('on') || toast.classList.contains('high')) return;
+    if (layer.waterline() + 4 > toast.offsetTop) toast.classList.add('high');
+  }
+
   function showToast(text: string) {
     toast.textContent = text;
+    toast.classList.remove('high');
     toast.classList.add('on');
+    placeToast();
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => toast.classList.remove('on'), 2600);
   }
@@ -291,6 +303,7 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
       goal.hidden = !atGoal;
     }
     svgHost.toggleAttribute('data-airborne', state.air > 0);
+    placeToast();
     if (current && current.bucket === t.bucket && current.segment === t.segment) {
       current = t;
       return;

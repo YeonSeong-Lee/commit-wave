@@ -528,6 +528,12 @@ a {
   display: none;
 }
 
+/* 물 띠가 화면 밖으로 밀려났을 때: 무대 위쪽(카메라가 비워 두는 머리 위 여백). */
+.toast.high {
+  inset: 0.5rem 3rem auto;
+  transform: translateY(-6px);
+}
+
 .toast.on {
   opacity: 1;
   transform: none;

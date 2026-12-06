@@ -75,6 +75,8 @@ export interface SurfLayer {
   heightAt(u: number): number;
   /** 주운 병을 표시한다. */
   setCollected(bucket: number): void;
+  /** 지금 화면에서 해수면의 y(px). 카메라가 내려가면 같이 내려간다. */
+  waterline(): number;
 }
 
 export interface SurfExtras {
@@ -195,6 +197,9 @@ export function createSurfLayer(r: Ready, g: WaveGeometry, referenceX: number, e
     svg,
     heightAt(u: number) {
       return g.seaLevel - surfPoint(display, u, g).y;
+    },
+    waterline() {
+      return g.seaLevel + camera;
     },
     setCollected(bucket: number) {
       bottles.get(bucket)?.classList.add('got');
