@@ -172,6 +172,27 @@ describe('게임 규칙', () => {
     expect(breakChain(grab(newGame(), 0).state).combo).toBe(0);
   });
 
+  it('이미 건진 병은 연속을 끊지 않고 건너뛴다(되돌아가 앞 병을 건진 뒤)', () => {
+    const pickups = [0, 1, 2, 3].map((b) => ({ bucket: b, progress: b + 0.5, height: 100 + TUNING.pickupLift, golden: false }));
+    const w = world({ pickups, totalUnits: 5 });
+    const grab = (s: GameState, k: number) => run(run(teleport(s, k + 0.5, w), NO_INPUT, w, 0.02).state, { ...NO_INPUT, jump: true }, w, 0.6);
+    // 2번 → 되돌아가 1번 → 앞으로 달려 2번(이미 건짐)을 지나 3번.
+    let r = grab(newGame(), 2);
+    r = grab(r.state, 1);
+    expect(r.state.combo).toBe(1);
+    const passed = run(teleport(r.state, 1.6, w), { ...NO_INPUT, right: true }, w, 1.0).state;
+    expect(passed.p).toBeGreaterThan(2.5 + w.pickupReach);
+    expect(passed.combo).toBe(1); // 2번은 이미 건졌으니 지나쳐도 끊기지 않는다.
+    r = grab(passed, 3);
+    expect(r.events.find((e) => e.kind === 'pickup')).toMatchObject({ combo: 2 });
+    // 움직임 줄이기에서도 같다.
+    let s = collectBucket(newGame(), 2, pickups).state;
+    s = collectBucket(s, 1, pickups).state;
+    s = checkMissed(teleport(s, 3.0, w), w);
+    expect(s.combo).toBe(1);
+    expect(collectBucket(s, 3, pickups).combo).toBe(2);
+  });
+
   it('움직임 줄이기의 줍기도 같은 연속 규칙이다', () => {
     const pickups = [0, 1, 2].map((b) => ({ bucket: b, progress: b + 0.5, height: 200, golden: false }));
     const w = world({ pickups });

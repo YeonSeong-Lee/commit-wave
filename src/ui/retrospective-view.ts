@@ -16,8 +16,10 @@ const RIDER_HEIGHT = 48;
 const PICKUP_REACH_PX = 40;
 
 const durationText = (seconds: number) => {
-  const m = Math.floor(seconds / 60);
-  const sec = Math.round(seconds % 60);
+  // 전체를 먼저 반올림해야 “1분 60초”가 나오지 않는다.
+  const total = Math.round(seconds);
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
   return m ? `${m}분 ${sec}초` : `${sec}초`;
 };
 
@@ -477,8 +479,14 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
     if ((e as MouseEvent).detail > 0 && (e.target as HTMLElement).closest('button, .mini-host')) svgHost.focus({ preventScroll: true });
   });
   goalAgain.addEventListener('click', playAgain);
-  hudCount.addEventListener('click', () => {
-    if (current && current.segment.kind === 'wave') openBucketRecords(r, r.buckets[current.bucket]!, unit);
+  hudCount.addEventListener('click', (e) => {
+    if (!current || current.segment.kind !== 'wave') return;
+    openBucketRecords(r, r.buckets[current.bucket]!, unit);
+    // 마우스로 열었으면 닫은 뒤 무대로 포커스를 돌려 Space가 다시 점프가 되게 한다(키보드로 열면 버튼으로 돌아간다).
+    if (e.detail > 0) {
+      const dialog = document.querySelector('dialog[open]');
+      dialog?.addEventListener('close', () => svgHost.focus({ preventScroll: true }), { once: true });
+    }
   });
   prevButton.addEventListener('click', () => {
     const b = current && traversal.previousWave(current.bucket);
@@ -515,7 +523,8 @@ export function mountRetrospective(root: HTMLElement, r: Ready, onExit: () => vo
       onResize();
     }
   });
-  const onMotion = () => game.jumpTo(game.state.p);
+  // 설정이 바뀌면 그 자리에 다시 내려놓기만 한다(건너뛴 게 아니니 연속은 그대로).
+  const onMotion = () => game.settle();
   motion.addEventListener('change', onMotion);
   window.addEventListener('resize', onResize);
   window.scrollTo({ top: 0, behavior: 'instant' });

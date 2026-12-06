@@ -2,7 +2,7 @@
  * 파도 타기 조작: 키보드·터치 입력을 모으고, 움직이는 동안에만 프레임을 돌린다.
  * 규칙은 domain/game.ts에 있고, 여기는 입력과 시간만 다룬다.
  */
-import { advanceGame, breakChain, checkMissed, collectBucket, markFinished, newGame, NO_INPUT, teleport, type GameEvent, type GameInput, type GameState, type GameWorld } from '../domain/game';
+import { advanceGame, breakChain, checkMissed, collectBucket, markFinished, newGame, NO_INPUT, teleport, TUNING, type GameEvent, type GameInput, type GameState, type GameWorld } from '../domain/game';
 import type { Traversal } from '../domain/traverse';
 
 export interface GameHost {
@@ -16,8 +16,10 @@ export interface GameHost {
 
 export interface GameController {
   readonly state: GameState;
-  /** 직접 이동(이전/다음·연도·봉우리·시간 막대). 병은 줍지 않는다. */
+  /** 직접 이동(이전/다음·연도·봉우리·시간 막대). 병은 줍지 않고 연속은 끊긴다. */
   jumpTo(progress: number): void;
+  /** 그 자리에 다시 내려놓는다(동작 줄이기 설정이 바뀔 때). 연속은 그대로다. */
+  settle(): void;
   reset(): void;
   /** 터치 버튼 하나를 누르고 떼는 동안 입력으로 묶는다. */
   bindHold(button: HTMLElement, key: keyof GameInput): void;
@@ -51,16 +53,36 @@ export function createGameController(host: GameHost): GameController {
 
   function stageActive(target: EventTarget | null): boolean {
     if (dialogOpen()) return false;
+    // 무대가 문서에 없으면(파도가 없는 회고) 키를 가로채지 않는다.
+    if (!host.stage.isConnected) return false;
     const el = target instanceof HTMLElement ? target : null;
     if (el && !host.stage.contains(el) && el !== document.body && el !== document.documentElement) return false;
     // 무대가 화면의 대부분을 차지할 때만(결말을 읽는 중이면 포커스가 무대에 남아 있어도 스크롤 키를 빼앗지 않는다).
     const box = host.stage.getBoundingClientRect();
+    if (box.height <= 0) return false;
     const visible = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
     return visible >= Math.min(box.height, innerHeight) * 0.6;
   }
 
+  // 아주 짧게 누른 키도 한 걸음은 반영한다: 아직 한 번도 진행에 쓰이지 않은 키는 떼어도 그 걸음 뒤에 뗀다.
+  const unseen = new Set<keyof GameInput>();
+  const pendingUp = new Set<keyof GameInput>();
+
+  function press(key: keyof GameInput) {
+    input[key] = true;
+    unseen.add(key);
+    pendingUp.delete(key);
+  }
+
+  function lift(key: keyof GameInput) {
+    if (unseen.has(key)) pendingUp.add(key);
+    else input[key] = false;
+  }
+
   function release() {
     Object.assign(input, NO_INPUT);
+    unseen.clear();
+    pendingUp.clear();
   }
 
   function tick(now: number) {
@@ -72,11 +94,18 @@ export function createGameController(host: GameHost): GameController {
     }
     const world = host.world();
     if (!world) return;
-    const seconds = last ? (now - last) / 1000 : 0;
+    // 첫 프레임은 지난 시간이 없으니 한 걸음만 간다(누른 순간이 바로 반영된다).
+    const seconds = last ? (now - last) / 1000 : TUNING.dt;
     last = now;
+    const steps = Math.floor((Math.min(0.25, seconds) + carry) / TUNING.dt + 1e-9);
     const r = advanceGame(state, input, world, seconds, carry);
     state = r.state;
     carry = r.carry;
+    if (steps > 0) {
+      unseen.clear();
+      for (const k of pendingUp) input[k] = false;
+      pendingUp.clear();
+    }
     emit(r.events);
     const awake = input.left || input.right || input.jump || state.v !== 0 || state.air > 0;
     if (awake) frame = requestAnimationFrame(tick);
@@ -130,7 +159,7 @@ export function createGameController(host: GameHost): GameController {
       discrete(key);
       return;
     }
-    input[key] = true;
+    press(key);
     input.dash = e.shiftKey;
     wake();
   };
@@ -138,7 +167,7 @@ export function createGameController(host: GameHost): GameController {
     const key = KEYS[e.code];
     if (e.key === 'Shift') input.dash = false;
     if (!key) return;
-    input[key] = false;
+    lift(key);
   };
   const onBlur = () => release();
 
@@ -159,6 +188,13 @@ export function createGameController(host: GameHost): GameController {
       const done = markFinished(state, world);
       state = done.state;
       emit(done.finishedNow ? [{ kind: 'finish' }] : []);
+    },
+    settle() {
+      const world = host.world();
+      if (!world) return;
+      release();
+      state = teleport(state, state.p, world);
+      emit([]);
     },
     reset() {
       release();
@@ -185,12 +221,12 @@ export function createGameController(host: GameHost): GameController {
           // 손가락이 이미 떨어졌으면 잡을 포인터가 없다. 떼기 이벤트로 풀린다.
         }
         button.classList.add('held');
-        input[key] = true;
+        press(key);
         wake();
       };
       const up = () => {
         button.classList.remove('held');
-        input[key] = false;
+        lift(key);
         if (dashing) input.dash = false;
         dashing = false;
       };

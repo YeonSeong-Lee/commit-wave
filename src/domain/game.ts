@@ -175,9 +175,29 @@ export function slopeFactor(slope: number): number {
  * 병 하나를 건진 뒤의 연속 상태. 바로 앞 파도의 병에 이어 건지면 하나 늘고, 아니면 1부터.
  * pickups는 진행 순서다.
  */
-function chainAfter(s: Pick<GameState, 'combo' | 'chain' | 'bestCombo'>, index: number) {
-  const combo = s.combo > 0 && index === s.chain + 1 ? s.combo + 1 : 1;
+function chainAfter(
+  s: Pick<GameState, 'combo' | 'chain' | 'bestCombo'>,
+  index: number,
+  pickups: readonly Pickup[],
+  collected: ReadonlySet<number>,
+) {
+  const combo = s.combo > 0 && index === nextOpen(pickups, collected, s.chain) ? s.combo + 1 : 1;
   return { combo, chain: index, bestCombo: Math.max(s.bestCombo, combo) };
+}
+
+/**
+ * 연속을 잇는 다음 병: chain 뒤에서 아직 건지지 않은 첫 병의 순번.
+ * 이미 건진 병은 다시 건질 수 없으니 건너뛴다(되돌아가 앞 병을 건진 뒤 앞으로 가도 끊기지 않게).
+ */
+function nextOpen(pickups: readonly Pickup[], collected: ReadonlySet<number>, chain: number): number {
+  let i = chain + 1;
+  while (i < pickups.length && collected.has(pickups[i]!.bucket)) i++;
+  return i;
+}
+
+function missedNext(s: Pick<GameState, 'combo' | 'chain'>, p: number, world: Pick<GameWorld, 'pickups' | 'pickupReach'>, collected: ReadonlySet<number>) {
+  const next = world.pickups[nextOpen(world.pickups, collected, s.chain)];
+  return s.combo > 0 && next !== undefined && p > next.progress + world.pickupReach;
 }
 
 /** 고정 간격 한 번. */
@@ -248,15 +268,14 @@ export function stepGame(s: GameState, input: GameInput, world: GameWorld, dt: n
   world.pickups.forEach((k, index) => {
     if (collected.has(k.bucket) || Math.abs(p - k.progress) > world.pickupReach) return;
     if (feet - TUNING.pickupRadius <= k.height && feet + world.riderHeight + TUNING.pickupRadius >= k.height) {
+      chain = chainAfter(chain, index, world.pickups, collected);
       if (collected === s.collected) collected = new Set(collected);
       (collected as Set<number>).add(k.bucket);
-      chain = chainAfter(chain, index);
       events.push({ kind: 'pickup', bucket: k.bucket, golden: k.golden, combo: chain.combo });
     }
   });
   // 다음 병을 건지지 못하고 지나치면 연속이 끊긴다.
-  const next = world.pickups[chain.chain + 1];
-  if (chain.combo > 0 && next && p > next.progress + world.pickupReach) chain = { ...chain, combo: 0 };
+  if (missedNext(chain, p, world, collected)) chain = { ...chain, combo: 0 };
 
   let finished = s.finished;
   if (!finished && p >= world.totalUnits) {
@@ -323,15 +342,13 @@ export function breakChain(s: GameState): GameState {
 export function collectBucket(s: GameState, bucket: number, pickups: readonly Pickup[] = []): { state: GameState; combo: number } {
   if (s.collected.has(bucket)) return { state: s, combo: s.combo };
   const index = pickups.findIndex((k) => k.bucket === bucket);
-  const chain = index >= 0 ? chainAfter(s, index) : { combo: s.combo, chain: s.chain, bestCombo: s.bestCombo };
+  const chain = index >= 0 ? chainAfter(s, index, pickups, s.collected) : { combo: s.combo, chain: s.chain, bestCombo: s.bestCombo };
   return { state: { ...s, collected: new Set([...s.collected, bucket]), ...chain }, combo: chain.combo };
 }
 
 /** 움직임 줄이기에서 한 칸 옮긴 뒤: 지나친 병이 있으면 연속이 끊긴다. */
 export function checkMissed(s: GameState, world: Pick<GameWorld, 'pickups' | 'pickupReach'>): GameState {
-  const next = world.pickups[s.chain + 1];
-  if (s.combo > 0 && next && s.p > next.progress + world.pickupReach) return { ...s, combo: 0 };
-  return s;
+  return missedNext(s, s.p, world, s.collected) ? { ...s, combo: 0 } : s;
 }
 
 /** 지금까지 다 탄 상태인지(이동 중 도착 판정과 같은 기준). */

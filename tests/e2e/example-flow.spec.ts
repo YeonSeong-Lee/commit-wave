@@ -221,6 +221,18 @@ test('극단적인 분포도 탐색과 결말을 제공한다 (W04)', async ({ p
   await expect(page.getByRole('heading', { name: '시각을 확인할 수 없는 기록 2개' })).toBeVisible();
   await page.getByRole('button', { name: /기록 1/ }).click();
   await expect(page.getByRole('dialog')).toContainText('확인할 수 없음');
+  // 파도가 없으면 게임이 키를 가로채지 않는다: Space·화살표로 페이지를 스크롤할 수 있다.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const prevented = await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    return ['Space', 'ArrowDown', 'ArrowRight'].map((code) => {
+      const e = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+  });
+  expect(prevented).toEqual([false, false, false]);
 });
 
 test('키를 누르고 있으면 달리고, 뛰어올라 기록 병을 건진다', async ({ page, isMobile }) => {
@@ -311,6 +323,46 @@ test('연속으로 건지면 연속 표가 늘고, 다시 타면 병이 돌아�
   for (let i = 0; i < 60 && !(await goal.isVisible()); i++) await page.keyboard.press('ArrowRight');
   await expect(goal).toContainText('0 / 16');
   await expect(page.locator('.goal-record')).toHaveText('최고 기록 16개 · 연속 16');
+});
+
+test('아주 짧게 누른 Space도 점프한다', async ({ page }) => {
+  await page.goto('/#example');
+  await depart(page);
+  await page.locator('.svg-host').focus();
+  // 누르고 바로 떼기: 두 이벤트를 한 작업 안에서 보내 같은 프레임 안에 떼게 한다.
+  await page.locator('.svg-host').evaluate((el) => {
+    for (const type of ['keydown', 'keyup']) el.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('.svg-host')).toHaveAttribute('data-airborne', '');
+});
+
+test('마우스로 기록 목록을 열고 닫으면 Space는 다시 점프다', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await page.goto('/#example');
+  await depart(page);
+  await page.locator('.hud-count').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.svg-host')).toBeFocused();
+  await page.keyboard.down('Space');
+  await expect(page.locator('.svg-host')).toHaveAttribute('data-airborne', '');
+  await page.keyboard.up('Space');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('동작 줄이기 설정이 바뀌어도 연속은 끊기지 않는다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#example');
+  await depart(page);
+  const chip = page.locator('.hud-combo');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await expect(chip).toHaveText('연속 2');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.waitForTimeout(100);
+  await expect(chip).toHaveText('연속 2');
 });
 
 test('이전보다 많이 건지면 신기록을 알린다', async ({ page }) => {
